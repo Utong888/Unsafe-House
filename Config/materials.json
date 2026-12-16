@@ -1,0 +1,50 @@
+{
+  "wood": {
+    "tileX": 1,
+    "tileY": 1,
+    "offsetX": 0,
+    "offsetY": 0,
+    "rotation": 0,
+    "brightness": 100
+  },
+  "bath": {
+    "tileX": 1.5,
+    "tileY": 2,
+    "offsetX": 0,
+    "offsetY": 0,
+    "rotation": 0,
+    "brightness": 100
+  },
+  "kitchen": {
+    "tileX": 1.25,
+    "tileY": 1.75,
+    "offsetX": 0,
+    "offsetY": 0,
+    "rotation": 0,
+    "brightness": 100
+  },
+  "grass": {
+    "tileX": 1,
+    "tileY": 1.5,
+    "offsetX": 0,
+    "offsetY": 0,
+    "rotation": 0,
+    "brightness": 100
+  },
+  "stone": {
+    "tileX": 1.5,
+    "tileY": 2,
+    "offsetX": 0,
+    "offsetY": 0,
+    "rotation": 0,
+    "brightness": 100
+  },
+  "porch": {
+    "tileX": 1.25,
+    "tileY": 1.75,
+    "offsetX": 0,
+    "offsetY": 0,
+    "rotation": 0,
+    "brightness": 100
+  }
+}

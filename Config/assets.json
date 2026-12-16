@@ -1,0 +1,9 @@
+{
+  "wood": "Assets/Materials/wood.webp",
+  "bath": "Assets/Materials/bath.webp",
+  "kitchen": "Assets/Materials/kitchen.webp",
+  "grass": "Assets/Materials/grass.webp",
+  "stone": "Assets/Materials/stone.webp",
+  "porch": "Assets/Materials/porch.webp",
+  "furniture_0": "Assets/Furniture/furniture_0.webp"
+}
