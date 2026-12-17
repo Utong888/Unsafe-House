@@ -23,4 +23,28 @@ else if(n.includes('邮箱')){r(w*.45,z*.45,5,d+z*.5,wood);r(0,0,w,z*.65,'#777e7
 else {b(0,0,w,d,z,wood);let count=n==='衣柜'?2:3;for(let j=0;j<count;j++)panel(j*w/count+1,z*.45,w/count-2,d+z*.48);if(n==='书架'||n==='工具架'){for(let j=0;j<3;j++){r(2,4+j*(d+z-8)/3,w-4,3,dark);for(let k=0;k<5;k++)r(3+k*(w-6)/5,7+j*(d+z-8)/3,(w-9)/5,Math.min(12,(d+z-8)/3-5),['#987750','#6f7560','#a16d47'][k%3],1)}}}
 return c}
 for(let i=0;i<MAP.objects.length;i++){let id=furnitureIds[i];materialDefs[id]=[MAP.objects[i][0]+' · '+(i+1),'#80583d'];materials[id]=furnitureDefaults[id]=furnitureTexture(i)}
-function drawFurniture(i){let o=MAP.objects[i],[n,x,y,w,h,z]=o;if(whitebox||flat){box(x,y,w,h,z);txt(n,x+w/2,y+h/2+4,'#344146',11,z);return}let p=project(x,y+h);let im=materials[furnitureIds[i]];let s=objectSettings[i]||{},sw=w+12,sh=h*.88+z+12;ctx.save();ctx.translate(p[0]+w/2,p[1]);ctx.rotate((s.rotation||0)*Math.PI/180);ctx.drawImage(im,-sw*(s.pivotX??.5),-sh*(s.pivotY??((sh-6)/sh)),sw,sh);ctx.restore()}
+// Artwork size is independent from the world footprint, height and collider.
+function spriteMetrics(i){
+  const o=MAP.objects[i],s=objectSettings[i]||{},id=furnitureIds[i],im=materials[id];
+  const baseW=o[3]+12,baseH=o[4]*.88+o[5]+12;
+  const iw=im?.naturalWidth||im?.width||baseW,ih=im?.naturalHeight||im?.height||baseH;
+  const ratio=iw/ih;
+  // Preserve existing furniture appearance; fix imported pumpkins by default.
+  // New imports opt into aspect locking in assetPanel.
+  const locked=s.spriteLock??false;
+  let w=s.spriteW??baseW,h=s.spriteH??baseH;
+  if(locked){const scale=Math.min(w/iw,h/ih);w=iw*scale;h=ih*scale}
+  return {w,h,ratio,locked,pivotX:s.pivotX??.5,pivotY:s.pivotY??(1-6/baseH)}
+}
+function spriteCorners(i){
+  const o=MAP.objects[i],s=objectSettings[i]||{},m=spriteMetrics(i),p=project(o[1]+o[3]/2,o[2]+o[4]),a=(s.rotation||0)*Math.PI/180;
+  const c=Math.cos(a),b=Math.sin(a),x=-m.w*m.pivotX,y=-m.h*m.pivotY;
+  return [[x,y],[x+m.w,y],[x+m.w,y+m.h],[x,y+m.h]].map(([u,v])=>[p[0]+u*c-v*b,p[1]+u*b+v*c])
+}
+function drawFurniture(i){
+  let o=MAP.objects[i],[n,x,y,w,h,z]=o;
+  if(whitebox||flat){box(x,y,w,h,z);txt(n,x+w/2,y+h/2+4,'#344146',11,z);return}
+  let p=project(x,y+h),im=materials[furnitureIds[i]],s=objectSettings[i]||{},m=spriteMetrics(i);
+  ctx.save();ctx.translate(p[0]+w/2,p[1]);ctx.rotate((s.rotation||0)*Math.PI/180);
+  ctx.drawImage(im,-m.w*m.pivotX,-m.h*m.pivotY,m.w,m.h);ctx.restore()
+}
