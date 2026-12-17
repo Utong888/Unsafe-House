@@ -73,7 +73,7 @@
     ground=spriteFrom(cloneCanvas(groundCache));
     labels=spriteFrom(cloneCanvas(labelLayer));
     actors=new PIXI.Container();
-    stage.addChild(ground,actors,labels);
+    const atmosphere=spriteFrom(cloneCanvas(buildLightTexture()));const markers=spriteFrom(cloneCanvas(renderSearchMarkers()));stage.addChild(ground,actors,atmosphere,markers,labels);
     entries=staticEntries.slice();
     sprites=entries.map(entry=>cropSprite(entry.draw));
     for(const s of sprites) actors.addChild(s);
