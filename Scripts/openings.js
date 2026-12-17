@@ -47,27 +47,57 @@ function openingDistance(o,x=player.x,y=player.y){const [a,b,c,d]=o.segment;retu
 function openingObstacles(){return openings.filter(o=>o.kind==='window'||!o.open).map(openingCollider)}
 function resetOpenings(){for(const o of openings)o.open=false;refreshObstacles();staticKey=groundKey='';forceGameDraw=true}
 function changeOpening(o){if(!o||openingDistance(o)>o.config.range)return false;if(o.kind==='door'&&o.open&&openingDistance(o)<R+o.config.thickness/2+1){$('hint').textContent='请先离开门洞，再关门。';return false}o.open=!o.open;refreshObstacles();staticKey=groundKey='';forceGameDraw=true;$('hint').textContent=o.name+'：'+(o.open?'已打开':'已关闭');return true}
-function drawWall(s){const [x,y,w,h]=segmentRect(s,9),z=flat?0:(s[1]===s[3]&&s[1]>200?15:26);if(whitebox){box(x,y,w,h,z);return}
+function wallVisualHeight(s){return flat?0:(s[1]===s[3]&&s[1]>200?15:26)}
+function drawWall(s,height=wallVisualHeight(s)){const [x,y,w,h]=segmentRect(s,9),z=flat?0:height;if(whitebox){box(x,y,w,h,z);return}
  const p=(a,b,c=0)=>project(a,b,c);const side='#665449',edge='#392d27',top='#a18b71';
  if(z){poly([p(x,y+h),p(x+w,y+h),p(x+w,y+h,z),p(x,y+h,z)],side,edge);poly([p(x+w,y),p(x+w,y+h),p(x+w,y+h,z),p(x+w,y,z)],'#59483f',edge);line(x,y+h,x+w,y+h,'#47382e',2,2);line(x,y+h,x+w,y+h,'#ad977c',1,z-2)}
  poly([p(x,y,z),p(x+w,y,z),p(x+w,y+h,z),p(x,y+h,z)],top,edge);if(s[0]===s[2])line(x+w/2,y,x+w/2,y+h,'#b49a7e',1,z);else line(x,y+h/2,x+w,y+h/2,'#b49a7e',1,z);
 }
-function drawDefaultOpening(o){const [x,y,a,b]=o.segment;const vert=x===a,len=Math.hypot(a-x,b-y),z=flat?0: (o.kind==='door'?15:12);
- const frame=whitebox?'#d1d4cf':'#49382e',wood=whitebox?'#789689':'#845b40';
- line(x,y,a,b,frame,10); // threshold / sill
- if(o.kind==='door'){
-   if(o.open){line(x,y,a,b,'#beaa8e',4);const end=vert?[x+(o.id==='frontDoor'?-len:len),y]:[x,y+len];line(x,y,...end,'#35271d',8,z);line(x,y,...end,wood,5,z);line(x,y,...end,'#b08a60',1,z+1);const [u,v]=end;line(u,v,u,v,'#d0ac69',4,z)}
-   else{line(x,y,a,b,'#443024',11,z);line(x,y,a,b,wood,8,z);line(x,y,a,b,'#aa8053',2,z+1);const t=.78;line(x+(a-x)*t,y+(b-y)*t,x+(a-x)*t,y+(b-y)*t,'#e2bc78',4,z)}
- }else{
-   line(x,y,a,b,'#b79d7b',8,z);
-   if(o.open){line(x,y,a,b,'#292e2c',5,z);const mx=(x+a)/2,my=(y+b)/2;const dx=vert?18:0,dy=vert?0:-18;line(x,y,x+dx,y+dy,'#6fa39d',4,z);line(a,b,a+dx,b+dy,'#6fa39d',4,z);line(x+dx,y+dy,mx+dx,my+dy,'#9bc4ba',2,z);line(a+dx,b+dy,mx+dx,my+dy,'#9bc4ba',2,z)}
-   else{line(x,y,a,b,'#688e96',6,z);line(x,y,a,b,'#b4d2cc',2,z+1);const mx=(x+a)/2,my=(y+b)/2;line(mx-(vert?4:0),my-(vert?0:4),mx+(vert?4:0),my+(vert?0:4),'#604c3b',2,z)}
+// The structural frame uses the same wall height and thickness as its host.
+function drawWindowFrame(o,paintGlass=true){
+ const [x,y,a,b]=o.segment,vert=x===a,H=wallVisualHeight(o.segment),L=Math.hypot(a-x,b-y),half=4.5;
+ const sill=flat?0:Math.max(4,Math.round(H*.32)),top=H,glassTop=Math.max(sill,top-3);
+ const cap=whitebox?'#e3e3df':'#a18b71',face=whitebox?'#aab2b4':'#665449',edge=whitebox?'#657074':'#392d27',frame=whitebox?'#d1d4cf':'#8e7359';
+ // Map a distance along the opening, a displacement through the wall, and height.
+ const pt=(d,n,z)=>vert?project(x+n,y+d,z):project(x+d,y+n,z);
+ const quad=(d1,d2,n1,n2,z,c)=>poly([pt(d1,n1,z),pt(d2,n1,z),pt(d2,n2,z),pt(d1,n2,z)],c,edge);
+ const facade=(d1,d2,n,z1,z2,c)=>poly([pt(d1,n,z1),pt(d2,n,z1),pt(d2,n,z2),pt(d1,n,z2)],c,edge);
+ if(flat){line(x,y,a,b,frame,9);if(paintGlass)line(x,y,a,b,o.open?'#273737':'#83acb7',5);return}
+ // A solid, cutaway wall section beneath the window; it meets the neighboring wall.
+ drawWall(o.segment,sill);
+ // Align the top edge continuously with the adjacent wall cap.
+ quad(0,L,-half,half,top,cap);
+ if(!vert)facade(0,L,half,glassTop,top,face);
+ const jamb=Math.min(4,L/6);
+ for(const [d1,d2] of [[0,jamb],[L-jamb,L]]){
+   if(!vert)facade(d1,d2,half,sill,top,frame);
+   quad(d1,d2,-half,half,top,frame);
  }
- for(const [u,v] of [[x,y],[a,b]])line(u,v,u,v,frame,8,z);
+ const [, ,u,v]=o.segment;
+ if(!paintGlass)return;
+ // Fill the visible opening's front plane: closed glass or an open dark recess.
+ if(!vert){facade(jamb,L-jamb,half,sill,glassTop,o.open?'#293331':'#597b80');
+   if(!o.open){
+     facade(L/2-1,L/2+1,half+.05,sill,glassTop,'#ad987c');
+     facade(jamb+1,L-jamb-1,half+.1,glassTop-1,glassTop,'#bbd2c7');
+   }
+ }else{line(x,y+jamb,u,v-jamb,o.open?'#283330':'#71999d',5,top-2);if(!o.open)line(x,(y+b)/2-1,u,(y+b)/2+1,'#d0b997',4,top-1);}
+ if(o.open){
+   // The two leaves swing perpendicular to the aperture; no animation required.
+   const direction=vert?(x<=180?1:-1):(y===60?1:-1),reach=Math.min(16,L*.27)*direction;
+   for(const d of [jamb,L-jamb]){const n=half+reach;poly([pt(d,half,sill),pt(d,n,sill),pt(d,n,glassTop),pt(d,half,glassTop)],'#6c9b97',edge);const p=pt(d,half,glassTop),q=pt(d,n,glassTop);ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.lineWidth=2;ctx.strokeStyle='#c2cdb6';ctx.stroke();}
+ }
+}
+function drawDefaultOpening(o){const [x,y,a,b]=o.segment;const vert=x===a,len=Math.hypot(a-x,b-y),z=wallVisualHeight(o.segment);
+ if(o.kind==='window'){drawWindowFrame(o,true);return;}
+ const frame=whitebox?'#d1d4cf':'#49382e',wood=whitebox?'#789689':'#845b40';
+ line(x,y,a,b,frame,10);
+ if(o.open){line(x,y,a,b,'#beaa8e',4);const end=vert?[x+(o.id==='frontDoor'?-len:len),y]:[x,y+len];line(x,y,...end,'#35271d',8,z);line(x,y,...end,wood,5,z);line(x,y,...end,'#b08a60',1,z+1)}
+ else{line(x,y,a,b,'#443024',11,z);line(x,y,a,b,wood,8,z);line(x,y,a,b,'#aa8053',2,z+1)}
 }
 function drawOpening(o){
  const state=o.open?'open':'closed',id=openingAssetId(o,state),im=materials[id];
- if(!flat&&!whitebox&&overrides[id]&&im){const m=openingMetrics(o,state),p=openingAnchor(o,state);ctx.save();ctx.translate(...p);ctx.rotate(m.rotation*Math.PI/180);ctx.drawImage(im,-m.w*m.pivotX,-m.h*m.pivotY,m.w,m.h);ctx.restore();}
+ if(!flat&&!whitebox&&overrides[id]&&im){if(o.kind==='window')drawWindowFrame(o,false);const m=openingMetrics(o,state),p=openingAnchor(o,state);ctx.save();ctx.translate(...p);ctx.rotate(m.rotation*Math.PI/180);ctx.drawImage(im,-m.w*m.pivotX,-m.h*m.pivotY,m.w,m.h);ctx.restore();}
  else drawDefaultOpening(o);
  const [x,y,a,b]=o.segment,vert=x===a;
  // Text is a temporary accessibility/validation cue, not the only state signal.
