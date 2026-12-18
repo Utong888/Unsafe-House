@@ -65,34 +65,43 @@ const searchWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function searchCamera(p,on){const [x,y]=project(p.x,p.y);const zoom=p.zoom??2.2;for(const c of [canvas,document.getElementById('gpuMap')].filter(Boolean)){c.style.transformOrigin='0 0';c.style.transition='transform '+(p.zoomMs??600)+'ms ease-in-out';c.style.transform=on?'translate('+((50-x/1120*100*zoom))+'%, '+((50-y/720*100*zoom))+'%) scale('+zoom+')':'';}}
 function searchRect(h,s){return {x:s.x??(s.opened?h.openX??h.x:h.x),y:s.y??(s.opened?h.openY??h.y:h.y),w:s.opened?h.openW??h.w:h.w,h:s.opened?h.openH??h.h:h.h}}
 function searchOverlap(a,b){return Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y))}
-function searchVisible(p,h,states){if(!(h.requiresOpen||[]).every(id=>states[p.id+':'+id]?.opened))return false;const s=searchState(p,h,states);if(h.type==='pickup'&&s.collected)return false;if(h.type==='pickup'){const r=searchRect(h,s);for(const id of h.blockedBy||[]){const b=p.hotspots.find(z=>z.id===id);if(b&&((b.requiresOpen||[]).every(i=>states[p.id+':'+i]?.opened))&&searchOverlap(r,searchRect(b,searchState(p,b,states)))>r.w*r.h*.1)return false}}return true}
+function searchPresent(p,h,states){return (h.requiresOpen||[]).every(id=>states[p.id+':'+id]?.opened)&&!(h.type==='pickup'&&searchState(p,h,states).collected)}
+function searchVisible(p,h,states){if(!searchPresent(p,h,states))return false;const s=searchState(p,h,states);if(h.type==='pickup'){const r=searchRect(h,s);for(const id of h.blockedBy||[]){const b=p.hotspots.find(z=>z.id===id);if(b&&((b.requiresOpen||[]).every(i=>states[p.id+':'+i]?.opened))&&searchOverlap(r,searchRect(b,searchState(p,b,states)))>r.w*r.h*.1)return false}}return true}
 async function openSearchDialog(p,preview=false){
  const dialog=$('searchDialog'),title=$('searchTitle'),stage=$('searchStage'),note=$('searchNote'),close=$('searchClose'),fade=$('searchFade');
  if(dialog.open||searchTransitionBusy)return;searchTransitionBusy=true;const wasRunning=running;running=false;keys.clear();const states=preview?{}:searchProgress;
  title.textContent=preview?'预览':p.name;let closing=false;
  function reward(h,s){if(s.collected)return;s.collected=true;if(!preview){candyCount+=h.candy;updateCandyCount();invalidateSearchMarkers()}render('已拾取 '+h.candy+' 颗糖果。')}
+ // Keep each candy on its physical layer behind its blockers. Moving a blocker reveals
+ // the candy immediately, without destroying the captured pointer or redrawing the scene.
+ function refreshPickupAccess(){
+   for(const h of p.hotspots){if(h.type!=='pickup')continue;const b=stage.querySelector('[data-hotspot="'+h.id+'"]');if(!b)continue;
+     const available=searchVisible(p,h,states);b.style.pointerEvents=available?'':'none';b.tabIndex=available?0:-1;b.setAttribute('aria-disabled',String(!available));
+   }
+ }
  function render(message=''){
    stage.replaceChildren();const bg=searchImage(searchAssetId(p)),demo=!bg;
    stage.classList.toggle('wardrobe-whitebox',demo&&p.id==='wardrobe');
    if(bg||p.id!=='wardrobe'){let image=document.createElement('img');image.className=bg?'search-background':'search-background search-placeholder';image.src=bg||searchFallback(p);image.alt=p.name;stage.append(image);}
    if(demo){let l=document.createElement('span');l.className='search-temp';l.textContent='交互白模 · 待正式美术';stage.append(l)}
-   for(const h of p.hotspots){if(!searchVisible(p,h,states))continue;const state=searchState(p,h,states),type=h.type||'search',r=searchRect(h,state),b=document.createElement('button');
+   for(const h of p.hotspots){if(!searchPresent(p,h,states))continue;const state=searchState(p,h,states),type=h.type||'search',r=searchRect(h,state),b=document.createElement('button');
      b.className='search-hotspot'+(demo?' search-hotspot-demo':'')+' item-'+type+(state.opened?' is-open':'');
      b.dataset.hotspot=h.id;b.style.cssText='left:'+r.x+'%;top:'+r.y+'%;width:'+r.w+'%;height:'+r.h+'%;z-index:'+(h.layer??10)+';transform:rotate('+(h.rotation??0)+'deg)';
+     if(type==='pickup'){const blockers=(h.blockedBy||[]).map(id=>p.hotspots.find(z=>z.id===id)).filter(Boolean);if(blockers.length)b.style.zIndex=Math.min(h.layer??10,...blockers.map(z=>(z.layer??10)-1))}
      const art=searchImage(searchAssetId(p,h.id,state.opened?'open':'closed'))||((type==='drag'||type==='dragX'||type==='pickup')?searchImage(searchAssetId(p,h.id,'closed')):null);
      if(art){const img=document.createElement('img');img.src=art;img.alt='';img.draggable=false;b.append(img);b.classList.add('has-art')}
      const lab=document.createElement('span');lab.className='search-hotspot-text';lab.textContent=type==='pickup'?(art?'':'🍬'):type==='search'?(state.collected?'已拾取':state.opened?(h.candy?'🍬 拾取 '+h.candy:'空的'):(!art&&demo?h.name:'')):(!art&&demo?h.name+(state.opened?'（开）':''):'');b.append(lab);b.setAttribute('aria-label',h.name);
      if(type==='drag'||type==='dragX'){
        b.style.touchAction='none';let drag=null;
        b.onpointerdown=e=>{if(e.button!==0)return;const sr=stage.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:r.x,sy:r.y,w:sr.width,h:sr.height};b.setPointerCapture(e.pointerId);b.classList.add('dragging');e.preventDefault()};
-       b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const minX=Math.min(h.minX??0,h.maxX??100-h.w),maxX=Math.max(h.minX??0,h.maxX??100-h.w),minY=Math.min(h.minY??0,h.maxY??100-h.h),maxY=Math.max(h.minY??0,h.maxY??100-h.h);state.x=searchNumber(drag.sx+(e.clientX-drag.x)*100/drag.w,drag.sx,Math.max(0,minX),Math.min(100-h.w,maxX));state.y=type==='dragX'?drag.sy:searchNumber(drag.sy+(e.clientY-drag.y)*100/drag.h,drag.sy,Math.max(0,minY),Math.min(100-h.h,maxY));b.style.left=state.x+'%';b.style.top=state.y+'%'};
+       b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const minX=Math.min(h.minX??0,h.maxX??100-h.w),maxX=Math.max(h.minX??0,h.maxX??100-h.w),minY=Math.min(h.minY??0,h.maxY??100-h.h),maxY=Math.max(h.minY??0,h.maxY??100-h.h);state.x=searchNumber(drag.sx+(e.clientX-drag.x)*100/drag.w,drag.sx,Math.max(0,minX),Math.min(100-h.w,maxX));state.y=type==='dragX'?drag.sy:searchNumber(drag.sy+(e.clientY-drag.y)*100/drag.h,drag.sy,Math.max(0,minY),Math.min(100-h.h,maxY));b.style.left=state.x+'%';b.style.top=state.y+'%';refreshPickupAccess()};
        const end=e=>{if(!drag||drag.id!==e.pointerId)return;drag=null;render()};b.onpointerup=end;b.onpointercancel=end;b.onlostpointercapture=end;
      }else if(type==='toggle'){b.onclick=()=>{state.opened=!state.opened;render()}}
-     else if(type==='pickup'){b.onclick=()=>reward(h,state)}
+     else if(type==='pickup'){b.onclick=()=>{if(searchVisible(p,h,states))reward(h,state)}}
      else{b.disabled=state.collected||(state.opened&&h.candy===0);b.onclick=()=>{if(!state.opened){state.opened=true;render(h.candy?'找到了糖果！':'');if(!preview)invalidateSearchMarkers()}else if(h.candy>0)reward(h,state)}}
      stage.append(b);
    }
-   note.textContent=message;$('searchCandy').textContent='糖果 '+candyCount;
+   refreshPickupAccess();note.textContent=message;$('searchCandy').textContent='糖果 '+candyCount;
  }
  const f=p.fadeMs??300,z=p.zoomMs??600;
  async function exit(){if(closing||!dialog.open)return;closing=true;dialog.classList.add('search-black');await searchWait(f);if(!preview){fade.style.transition='none';fade.classList.add('black');}dialog.close();if(!preview){searchCamera(p,false);await searchWait(30);fade.style.transition='opacity '+f+'ms';fade.classList.remove('black');await searchWait(Math.max(f,z));}dialog.classList.remove('search-black');running=wasRunning;keys.clear();forceGameDraw=true;updateSearchPrompt();searchTransitionBusy=false;if(!preview)$('hint').textContent='已返回房屋探索。'}
