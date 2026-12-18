@@ -92,7 +92,7 @@ function drawDefaultOpening(o){const [x,y,a,b]=o.segment;const vert=x===a,len=Ma
  if(o.kind==='window'){drawWindowFrame(o,true);return;}
  const frame=whitebox?'#d1d4cf':'#49382e',wood=whitebox?'#789689':'#845b40';
  line(x,y,a,b,frame,10);
- if(o.open){line(x,y,a,b,'#beaa8e',4);const end=vert?[x+(o.id==='frontDoor'?-len:len),y]:[x,y+len];line(x,y,...end,'#35271d',8,z);line(x,y,...end,wood,5,z);line(x,y,...end,'#b08a60',1,z+1)}
+ if(o.open){line(x,y,a,b,'#a38b6b',3);const ex=vert?x+(o.id==='frontDoor'?-len:len):x,ey=vert?y:y+len;const top=flat?0:Math.max(20,z);if(flat){line(x,y,ex,ey,wood,5)}else{poly([project(x,y),project(ex,ey),project(ex,ey,top),project(x,y,top)],wood,'#38271e');line(x,y,ex,ey,'#c29968',3,top);line(x,y,ex,ey,'#593c2b',2,4);const t=.82,px=x+(ex-x)*t,py=y+(ey-y)*t,k=project(px,py,top*.43);ctx.fillStyle='#d4ae59';ctx.beginPath();ctx.arc(...k,2,0,Math.PI*2);ctx.fill();}}
  else{line(x,y,a,b,'#443024',11,z);line(x,y,a,b,wood,8,z);line(x,y,a,b,'#aa8053',2,z+1)}
 }
 function drawOpening(o){

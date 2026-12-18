@@ -14,7 +14,7 @@ function rebuildGround(){ctx.clearRect(0,0,1120,720);ctx.fillStyle='#262e30';ctx
 // 室内地面覆盖细网格，让白模房间边界更清晰。
 for(const [n,x,y,w,h,c] of MAP.rooms.slice(2,7)){rect(x,y,w,h,c);for(let i=x;i<x+w;i+=20)line(i,y,i,y+h,'#59676a22',1);for(let j=y;j<y+h;j+=20)line(x,j,x+w,j,'#59676a22',1)}
 }else{MAP.rooms.forEach(([n,x,y,w,h,c],i)=>floorMaterial(roomMaterials[i],x,y,w,h));}
-for(const s of MAP.fences)line(...s,whitebox?'#d0d9ca':'#917658',5);groundCtx.clearRect(0,0,canvas.width,canvas.height);groundCtx.drawImage(canvas,0,0);}
+groundCtx.clearRect(0,0,canvas.width,canvas.height);groundCtx.drawImage(canvas,0,0);}
 // Cache static terrain, fences, and openings. Rebuild only after visual settings or images change.
 const groundCache=document.createElement('canvas');groundCache.width=canvas.width;groundCache.height=canvas.height;
 const groundCtx=groundCache.getContext('2d');let groundKey='',groundImages=[];
@@ -24,14 +24,17 @@ const backLayer=layerCanvas(),frontLayer=layerCanvas(),labelLayer=layerCanvas();
 let staticKey='',staticImages=[],staticEntries=[],depthBand=-1,groundDirty=true,lastFrameKey='',forceGameDraw=true;
 let perfFrames=0,perfDraws=0,perfSum=0,perfStart=performance.now(),perfRebuilds=0;
 function withLayer(c,fn){const original=ctx;ctx=c.getContext('2d');try{ctx.clearRect(0,0,c.width,c.height);fn()}finally{ctx=original}}
-function rebuildStatic(){staticEntries=MAP.walls.map(s=>({y:Math.max(s[1],s[3])+4.5,draw:()=>drawWall(s)}));for(const o of openings)staticEntries.push({y:Math.max(o.segment[1],o.segment[3])+5,draw:()=>drawOpening(o)});for(const [i,o] of MAP.objects.entries()){if(!objectSettings[i]?.hidden)staticEntries.push({y:o[2]+o[4]+(objectSettings[i]?.layer||0),draw:()=>drawFurniture(i)})}staticEntries.sort((a,b)=>a.y-b.y);depthBand=-1;
+function fencePieces(s){const [x,y,a,b]=s,L=Math.hypot(a-x,b-y),n=Math.max(1,Math.ceil(L/45));return Array.from({length:n},(_,i)=>[x+(a-x)*i/n,y+(b-y)*i/n,x+(a-x)*(i+1)/n,y+(b-y)*(i+1)/n])}
+function drawFence(s){const [x,y,a,b]=s,vertical=x===a,H=flat?0:20,id=vertical?'fence_vertical':'fence_horizontal';if(whitebox||flat){line(...s,'#a29279',6);return}const p=project(x,y),q=project(a,b);if(overrides[id]&&materials[id]){const l=Math.min(p[0],q[0]),t=Math.min(p[1],q[1]),w=vertical?18:Math.abs(q[0]-p[0])+2,h=vertical?Math.abs(q[1]-p[1])+H:H+8;ctx.drawImage(materials[id],l-(vertical?9:1),t-H,w,h);return}
+ const z=H;poly([project(x,y),project(a,b),project(a,b,z),project(x,y,z)],'#70523a','#493623');line(x,y,a,b,'#a18a64',5,z-1);line(x,y,a,b,'#463527',3,5);const n=Math.max(1,Math.round(Math.hypot(a-x,b-y)/12));for(let i=0;i<=n;i++){const t=i/n,px=x+(a-x)*t,py=y+(b-y)*t,P=project(px,py),Q=project(px,py,z+3);ctx.strokeStyle='#98744d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(...P);ctx.lineTo(...Q);ctx.stroke();ctx.fillStyle='#b09570';ctx.fillRect(Q[0]-2,Q[1]-1,4,3)}}
+function rebuildStatic(){staticEntries=MAP.walls.map(s=>({y:Math.max(s[1],s[3])+4.5,draw:()=>drawWall(s)}));for(const s of MAP.fences)staticEntries.push({y:Math.max(s[1],s[3]),draw:()=>fencePieces(s).forEach(drawFence)});for(const o of openings)staticEntries.push({y:Math.max(o.segment[1],o.segment[3])+5,draw:()=>drawOpening(o)});for(const [i,o] of MAP.objects.entries()){if(!objectSettings[i]?.hidden)staticEntries.push({y:o[2]+o[4]+(objectSettings[i]?.layer||0),draw:()=>drawFurniture(i)})}staticEntries.sort((a,b)=>a.y-b.y);depthBand=-1;
 withLayer(labelLayer,()=>{for(const [n,x,y,w,h] of MAP.rooms){let p=n==='后院'?[245,485]:n.includes('前院')?[855,360]:n==='客厅'?[515,350]:n==='卧室'?[265,366]:n==='浴室'?[270,205]:n==='厨房'?[570,530]:n==='前廊'?[724,245]:[855,245];txt(n,...p,whitebox?'#354447':'#e9d8bb',15)}
 
 ctx.textAlign='left';ctx.fillStyle='#c6d1d2';ctx.font='12px system-ui';ctx.fillText(whitebox?'白模 / 可交互门窗':'',24,28);});}
 function drawPlayer(p=player){let [x,y]=project(p.x,p.y);ctx.fillStyle='#26323855';ctx.beginPath();ctx.ellipse(x,y,12,6,0,0,7);ctx.fill();ctx.fillStyle='#558ca7';ctx.strokeStyle='#173d54';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y-(flat?0:12),10,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#e8e6d9';ctx.beginPath();ctx.arc(x,y-(flat?0:24),7,0,7);ctx.fill();txt('玩家',p.x,p.y+19,'#153b4e',11)}
 function draw(force=true){const start=performance.now();const ids=materialKeys;const key=JSON.stringify([flat,whitebox,ids.map(id=>materialConfig(id))]);const images=ids.map(id=>materials[id]);
 if(key!==groundKey||images.some((im,i)=>im!==groundImages[i])){rebuildGround();groundKey=key;groundImages=images;groundDirty=true;}
-const sk=JSON.stringify([flat,whitebox,MAP.walls,openings.map(o=>[o.open,o.config]),MAP.objects,objectSettings]);const si=[...furnitureIds,...openings.flatMap(o=>[openingAssetId(o,"closed"),openingAssetId(o,"open")])].map(id=>materials[id]);
+const sk=JSON.stringify([flat,whitebox,MAP.walls,openings.map(o=>[o.open,o.config]),MAP.objects,objectSettings]);const si=["fence_horizontal","fence_vertical",...furnitureIds,...openings.flatMap(o=>[openingAssetId(o,"closed"),openingAssetId(o,"open")])].map(id=>materials[id]);
 if(sk!==staticKey||si.length!==staticImages.length||si.some((im,i)=>im!==staticImages[i])){staticKey=sk;staticImages=si;rebuildStatic();groundDirty=true;}
 let band=0;while(band<staticEntries.length&&staticEntries[band].y<=player.y+R)band++;
 if(band!==depthBand||groundDirty){withLayer(backLayer,()=>{ctx.drawImage(groundCache,0,0);for(let i=0;i<band;i++)staticEntries[i].draw()});withLayer(frontLayer,()=>{for(let i=band;i<staticEntries.length;i++)staticEntries[i].draw()});depthBand=band;groundDirty=false;force=true;perfRebuilds++;}

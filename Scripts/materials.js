@@ -7,6 +7,7 @@ function applyMaterial(id,url){return new Promise((resolve,reject)=>{let im=new 
 // Material settings use world units: repeat count per 256 units.
 const materialSettings={};
 const materialKeys=Object.keys(materialDefs);
+for(const [id,name] of [["fence_horizontal","庭院篱笆 · 横向"],["fence_vertical","庭院篱笆 · 纵向"]]){materialDefs[id]=[name,"#795d40"];materials[id]=texture(id)}
 const materialDefaults={tileX:1,tileY:1,offsetX:0,offsetY:0,rotation:0,brightness:100};
 const materialLimits={tileX:[0.25,10],tileY:[0.25,10],offsetX:[-256,256],offsetY:[-256,256],rotation:[0,360],brightness:[30,130]};
 function materialConfig(id){return materialSettings[id]||{...materialDefaults}}

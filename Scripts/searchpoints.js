@@ -1,31 +1,53 @@
 // Configurable search points and temporary per-play-session inventory.
 const searchDefaults=[
- {id:'doghouse',name:'狗窝',object:0,x:108,y:185,size:8,range:36,part:'狗窝内部'},
- {id:'flowers',name:'花丛',object:21,x:190,y:470,size:8,range:36,part:'花丛间'},
- {id:'wardrobe',name:'衣柜',object:12,x:315,y:292,size:8,range:36,part:'柜门'},
- {id:'fridge',name:'冰箱',object:13,x:568,y:470,size:8,range:36,part:'冰箱门'},
- {id:'bookshelf',name:'书架',object:2,x:603,y:127,size:8,range:36,part:'书架隔层'}
+ {id:'doghouse',name:'狗窝',object:0,x:108,y:185,size:15,range:36,part:'狗窝内部'},
+ {id:'flowers',name:'花丛',object:21,x:190,y:470,size:15,range:36,part:'花丛间'},
+ {id:'wardrobe',name:'衣柜',object:12,x:315,y:292,size:15,range:36,part:'柜门'},
+ {id:'fridge',name:'冰箱',object:13,x:568,y:470,size:15,range:36,part:'冰箱门'},
+ {id:'bookshelf',name:'书架',object:2,x:603,y:127,size:15,range:36,part:'书架隔层'}
 ];
-const MAX_SEARCH_HOTSPOTS=8,searchAssetIds=[];
+const MAX_SEARCH_HOTSPOTS=24,searchAssetIds=[];
 function searchAssetId(p,slot=null,state='closed'){return 'search_'+p.id+(slot===null?'_background':'_'+slot+'_'+state)}
-function defaultHotspot(p){return {id:0,name:p.part,x:33,y:28,w:34,h:44,candy:1}}
-function defaultSearch(p){return {...p,enabled:true,hotspots:[defaultHotspot(p)]}}
+function defaultHotspot(p){return {id:0,name:p.part,x:33,y:28,w:34,h:44,candy:1,type:'search',layer:10,rotation:0,requiresOpen:[],blockedBy:[]}}
+function wardrobeHotspots(){
+ const h=(id,name,type,x,y,w,ht,layer,extra={})=>({id,name,type,x,y,w,h:ht,layer,rotation:0,candy:0,requiresOpen:[],blockedBy:[],...extra});
+ return [
+ h(0,'左柜门','toggle',18,0,32,100,80,{openX:0,openY:0,openW:18,openH:100}),
+ h(1,'右柜门','toggle',50,0,32,100,80,{openX:82,openY:0,openW:18,openH:100}),
+ h(2,'棕色外套','dragX',27,7,17,39,25,{minX:20,maxX:64,minY:7,maxY:7,requiresOpen:[0]}),
+ h(3,'米色衬衫','dragX',43,7,16,39,26,{minX:20,maxX:64,minY:7,maxY:7,requiresOpen:[0,1]}),
+ h(4,'绿色衬衫','dragX',58,7,17,39,27,{minX:20,maxX:64,minY:7,maxY:7,requiresOpen:[1]}),
+ h(5,'格纹抱枕','drag',25,50,19,20,30,{minX:20,maxX:62,minY:46,maxY:55,requiresOpen:[0]}),
+ h(6,'米色抱枕','drag',44,54,17,16,31,{minX:20,maxX:63,minY:46,maxY:58,requiresOpen:[0,1]}),
+ h(7,'兔子玩偶','drag',64,48,12,22,32,{minX:20,maxX:67,minY:46,maxY:56,requiresOpen:[1]}),
+ h(8,'左抽屉','toggle',19,75,30,24,40,{requiresOpen:[0]}),
+ h(9,'右抽屉','toggle',51,75,30,24,40,{requiresOpen:[1]}),
+ h(10,'玩偶后的糖果','pickup',67,62,5,6,20,{candy:1,requiresOpen:[1],blockedBy:[7,5,6]}),
+ h(11,'抽屉里的糖果','pickup',29,83,6,7,50,{candy:1,requiresOpen:[0,8]})
+ ];
+}
+function defaultSearch(p){return {...p,layoutVersion:2,enabled:true,zoom:2.2,zoomMs:600,fadeMs:300,hotspots:p.id==='wardrobe'?wardrobeHotspots():[defaultHotspot(p)]}}
 for(const p of searchDefaults){for(const id of [searchAssetId(p),...Array.from({length:MAX_SEARCH_HOTSPOTS},(_,j)=>['closed','open'].map(state=>searchAssetId(p,j,state))).flat()]){searchAssetIds.push(id);materialDefs[id]=[p.name+' · 搜索素材','#584736'];materials[id]=null}}
 let searchPoints=searchDefaults.map(defaultSearch),searchProgress={},candyCount=0;
 let searchRevision=0,searchMarkerKey='';
 const searchMarkerCanvas=document.createElement('canvas');searchMarkerCanvas.width=1120;searchMarkerCanvas.height=720;const sg=searchMarkerCanvas.getContext('2d');
 function searchNumber(v,f,min,max){return Number.isFinite(v)?Math.min(max,Math.max(min,v)):f}
 function loadSearchPoints(raw){
- const prev=searchPoints;
- searchPoints=searchDefaults.map(d=>{const p=Array.isArray(raw)?raw.find(o=>o?.id===d.id):null;if(!p)return defaultSearch(d);const x=searchNumber(p.x,d.x,50,930),y=searchNumber(p.y,d.y,50,600);
- const used=new Set();let hotspots=(Array.isArray(p.hotspots)?p.hotspots:[defaultHotspot(d)]).slice(0,MAX_SEARCH_HOTSPOTS).filter(h=>Number.isInteger(h?.id)&&h.id>=0&&h.id<MAX_SEARCH_HOTSPOTS&&!used.has(h.id)&&used.add(h.id)).map(h=>{let x=searchNumber(h.x,33,0,98),y=searchNumber(h.y,28,0,98);return {id:h.id,name:String(h.name||'搜索区域').slice(0,48),x,y,w:searchNumber(h.w,34,2,100-x),h:searchNumber(h.h,44,2,100-y),candy:Math.round(searchNumber(h.candy,0,0,99))}});
- return {...d,x,y,size:searchNumber(p.size,d.size,2,30),range:searchNumber(p.range,d.range,12,120),enabled:p.enabled!==false,hotspots};});
+ searchPoints=searchDefaults.map(d=>{const p=Array.isArray(raw)?raw.find(o=>o?.id===d.id):null;if(!p)return defaultSearch(d);const x=searchNumber(p.x,d.x,50,930),y=searchNumber(p.y,d.y,50,600),old=p.layoutVersion!==2;
+ const orig=p.hotspots,untouched=Array.isArray(orig)&&orig.length===1&&orig[0].id===0&&orig[0].name===d.part&&orig[0].x===33&&orig[0].y===28&&orig[0].w===34&&orig[0].h===44&&orig[0].candy===1;
+ const source=d.id==='wardrobe'&&old&&(!orig||untouched)?wardrobeHotspots():Array.isArray(orig)?orig:defaultSearch(d).hotspots;
+ const used=new Set();let hotspots=source.slice(0,MAX_SEARCH_HOTSPOTS).filter(h=>Number.isInteger(h?.id)&&h.id>=0&&h.id<MAX_SEARCH_HOTSPOTS&&!used.has(h.id)&&used.add(h.id)).map(h=>{
+  const x=searchNumber(h.x,33,0,98),y=searchNumber(h.y,28,0,98),w=searchNumber(h.w,Math.min(34,100-x),2,100-x),ht=searchNumber(h.h,Math.min(44,100-y),2,100-y),ox=searchNumber(h.openX,x,0,98),oy=searchNumber(h.openY,y,0,98);
+  const num=(k,f,min,max)=>searchNumber(h[k],f,min,max),ref=k=>Array.isArray(h[k])?h[k].filter(v=>Number.isInteger(v)&&v>=0&&v<MAX_SEARCH_HOTSPOTS&&v!==h.id):[];
+  return {id:h.id,name:String(h.name||'搜索区域').slice(0,48),x,y,w,h:ht,candy:Math.round(num('candy',0,0,99)),type:['search','toggle','dragX','drag','pickup'].includes(h.type)?h.type:'search',layer:num('layer',10,1,999),rotation:num('rotation',0,-180,180),openX:ox,openY:oy,openW:num('openW',Math.min(w,100-ox),2,100-ox),openH:num('openH',Math.min(ht,100-oy),2,100-oy),minX:num('minX',0,0,100-w),maxX:num('maxX',100-w,0,100-w),minY:num('minY',0,0,100-ht),maxY:num('maxY',100-ht,0,100-ht),requiresOpen:ref('requiresOpen'),blockedBy:ref('blockedBy')};
+ });
+ return {...d,layoutVersion:2,x,y,size:old?15:searchNumber(p.size,15,2,30),range:searchNumber(p.range,d.range,12,120),enabled:p.enabled!==false,zoom:searchNumber(p.zoom,2.2,1,4),zoomMs:searchNumber(p.zoomMs,600,0,2000),fadeMs:searchNumber(p.fadeMs,300,0,1500),hotspots};});
  invalidateSearchMarkers();
 }
 function searchData(){return JSON.parse(JSON.stringify(searchPoints))}
 function invalidateSearchMarkers(){searchMarkerKey='';searchRevision++;if(typeof forceGameDraw!=='undefined')forceGameDraw=true}
 function searchState(p,h,store=searchProgress){const k=p.id+':'+h.id;return store[k]??={opened:false,collected:false}}
-function searchDone(p){return p.hotspots.length>0&&p.hotspots.every(h=>{const s=searchProgress[p.id+':'+h.id];return !!s&&(h.candy>0?s.collected:s.opened)})}
+function searchDone(p){const rewards=p.hotspots.filter(h=>h.candy>0&&(h.type==='pickup'||!h.type||h.type==='search'));const targets=rewards.length?rewards:p.hotspots.filter(h=>!h.type||h.type==='search');return targets.length>0&&targets.every(h=>{const s=searchProgress[p.id+':'+h.id];return !!s&&(h.candy>0?s.collected:s.opened)})}
 function searchDistance(p){return Math.hypot(player.x-p.x,player.y-p.y)}
 function nearestSearch(){return searchPoints.filter(p=>p.enabled&&!searchDone(p)&&searchDistance(p)<=p.range).sort((a,b)=>searchDistance(a)-searchDistance(b))[0]}
 function updateSearchPrompt(){const prompt=document.getElementById('searchPrompt');if(!prompt)return;const p=nearestSearch();const text=p?'E · 搜索'+p.name:'';if(prompt.textContent!==text)prompt.textContent=text;}
@@ -38,24 +60,43 @@ function renderSearchMarkers(){const key=JSON.stringify([flat,whitebox,searchRev
 function resetSearchProgress(){searchProgress={};candyCount=0;updateCandyCount();invalidateSearchMarkers()}
 function searchImage(id){return overrides[id]||null}
 function searchFallback(p){let im=materials[furnitureIds[p.object]];return im instanceof HTMLCanvasElement?im.toDataURL():im?.src||''}
-function openSearchDialog(p,preview=false){
- const dialog=$('searchDialog'),title=$('searchTitle'),stage=$('searchStage'),note=$('searchNote'),close=$('searchClose');
- if(dialog.open)return;const wasRunning=running;running=false;keys.clear();let states=preview?{}:searchProgress;title.textContent=(preview?'预览 · ':'')+'搜索'+p.name;
- function render(message='点击可搜索的物件。'){
-   stage.replaceChildren();const bg=searchImage(searchAssetId(p));
-   let image=document.createElement('img');image.className=bg?'search-background':'search-background search-placeholder';image.src=bg||searchFallback(p);image.alt=p.name+'局部场景';stage.append(image);
-   if(!bg){let l=document.createElement('span');l.className='search-temp';l.textContent='临时示意 · 等待正式2D场景美术';stage.append(l)}
-   for(const h of p.hotspots){const state=searchState(p,h,states),b=document.createElement('button');b.className='search-hotspot'+(!bg?' search-hotspot-demo':'');b.style.left=h.x+'%';b.style.top=h.y+'%';b.style.width=h.w+'%';b.style.height=h.h+'%';const art=searchImage(searchAssetId(p,h.id,state.opened?'open':'closed'));
-     if(art){const img=document.createElement('img');img.src=art;img.alt='';b.append(img)}
-     const lab=document.createElement('span');lab.className='search-hotspot-text';lab.textContent=state.collected?'已拾取':state.opened?(h.candy?'🍬 点击拾取 '+h.candy:'空的'):(!bg||!art?h.name:'');b.append(lab);
-     b.setAttribute('aria-label',h.name+'，'+(state.collected?'已拾取':state.opened?(h.candy?'拾取糖果':'空的'):'查看'));b.disabled=state.collected||(state.opened&&h.candy===0);
-     b.onclick=()=>{if(!state.opened){state.opened=true;render(h.candy?'找到了糖果！点击拾取。':'这里没有糖果。');if(!preview)invalidateSearchMarkers();}
-       else if(h.candy>0&&!state.collected){state.collected=true;if(!preview){candyCount+=h.candy;updateCandyCount();invalidateSearchMarkers()}render('已拾取 '+h.candy+' 颗糖果。')}};
+let searchTransitionBusy=false;
+const searchWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function searchCamera(p,on){const [x,y]=project(p.x,p.y);const zoom=p.zoom??2.2;for(const c of [canvas,document.getElementById('gpuMap')].filter(Boolean)){c.style.transformOrigin='0 0';c.style.transition='transform '+(p.zoomMs??600)+'ms ease-in-out';c.style.transform=on?'translate('+((50-x/1120*100*zoom))+'%, '+((50-y/720*100*zoom))+'%) scale('+zoom+')':'';}}
+function searchRect(h,s){return {x:s.x??(s.opened?h.openX??h.x:h.x),y:s.y??(s.opened?h.openY??h.y:h.y),w:s.opened?h.openW??h.w:h.w,h:s.opened?h.openH??h.h:h.h}}
+function searchOverlap(a,b){return Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y))}
+function searchVisible(p,h,states){if(!(h.requiresOpen||[]).every(id=>states[p.id+':'+id]?.opened))return false;const s=searchState(p,h,states);if(h.type==='pickup'&&s.collected)return false;if(h.type==='pickup'){const r=searchRect(h,s);for(const id of h.blockedBy||[]){const b=p.hotspots.find(z=>z.id===id);if(b&&((b.requiresOpen||[]).every(i=>states[p.id+':'+i]?.opened))&&searchOverlap(r,searchRect(b,searchState(p,b,states)))>r.w*r.h*.1)return false}}return true}
+async function openSearchDialog(p,preview=false){
+ const dialog=$('searchDialog'),title=$('searchTitle'),stage=$('searchStage'),note=$('searchNote'),close=$('searchClose'),fade=$('searchFade');
+ if(dialog.open||searchTransitionBusy)return;searchTransitionBusy=true;const wasRunning=running;running=false;keys.clear();const states=preview?{}:searchProgress;
+ title.textContent=preview?'预览':p.name;let closing=false;
+ function reward(h,s){if(s.collected)return;s.collected=true;if(!preview){candyCount+=h.candy;updateCandyCount();invalidateSearchMarkers()}render('已拾取 '+h.candy+' 颗糖果。')}
+ function render(message=''){
+   stage.replaceChildren();const bg=searchImage(searchAssetId(p)),demo=!bg;
+   stage.classList.toggle('wardrobe-whitebox',demo&&p.id==='wardrobe');
+   if(bg||p.id!=='wardrobe'){let image=document.createElement('img');image.className=bg?'search-background':'search-background search-placeholder';image.src=bg||searchFallback(p);image.alt=p.name;stage.append(image);}
+   if(demo){let l=document.createElement('span');l.className='search-temp';l.textContent='交互白模 · 待正式美术';stage.append(l)}
+   for(const h of p.hotspots){if(!searchVisible(p,h,states))continue;const state=searchState(p,h,states),type=h.type||'search',r=searchRect(h,state),b=document.createElement('button');
+     b.className='search-hotspot'+(demo?' search-hotspot-demo':'')+' item-'+type+(state.opened?' is-open':'');
+     b.dataset.hotspot=h.id;b.style.cssText='left:'+r.x+'%;top:'+r.y+'%;width:'+r.w+'%;height:'+r.h+'%;z-index:'+(h.layer??10)+';transform:rotate('+(h.rotation??0)+'deg)';
+     const art=searchImage(searchAssetId(p,h.id,state.opened?'open':'closed'))||((type==='drag'||type==='dragX'||type==='pickup')?searchImage(searchAssetId(p,h.id,'closed')):null);
+     if(art){const img=document.createElement('img');img.src=art;img.alt='';img.draggable=false;b.append(img);b.classList.add('has-art')}
+     const lab=document.createElement('span');lab.className='search-hotspot-text';lab.textContent=type==='pickup'?(art?'':'🍬'):type==='search'?(state.collected?'已拾取':state.opened?(h.candy?'🍬 拾取 '+h.candy:'空的'):(!art&&demo?h.name:'')):(!art&&demo?h.name+(state.opened?'（开）':''):'');b.append(lab);b.setAttribute('aria-label',h.name);
+     if(type==='drag'||type==='dragX'){
+       b.style.touchAction='none';let drag=null;
+       b.onpointerdown=e=>{if(e.button!==0)return;const sr=stage.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:r.x,sy:r.y,w:sr.width,h:sr.height};b.setPointerCapture(e.pointerId);b.classList.add('dragging');e.preventDefault()};
+       b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const minX=Math.min(h.minX??0,h.maxX??100-h.w),maxX=Math.max(h.minX??0,h.maxX??100-h.w),minY=Math.min(h.minY??0,h.maxY??100-h.h),maxY=Math.max(h.minY??0,h.maxY??100-h.h);state.x=searchNumber(drag.sx+(e.clientX-drag.x)*100/drag.w,drag.sx,Math.max(0,minX),Math.min(100-h.w,maxX));state.y=type==='dragX'?drag.sy:searchNumber(drag.sy+(e.clientY-drag.y)*100/drag.h,drag.sy,Math.max(0,minY),Math.min(100-h.h,maxY));b.style.left=state.x+'%';b.style.top=state.y+'%'};
+       const end=e=>{if(!drag||drag.id!==e.pointerId)return;drag=null;render()};b.onpointerup=end;b.onpointercancel=end;b.onlostpointercapture=end;
+     }else if(type==='toggle'){b.onclick=()=>{state.opened=!state.opened;render()}}
+     else if(type==='pickup'){b.onclick=()=>reward(h,state)}
+     else{b.disabled=state.collected||(state.opened&&h.candy===0);b.onclick=()=>{if(!state.opened){state.opened=true;render(h.candy?'找到了糖果！':'');if(!preview)invalidateSearchMarkers()}else if(h.candy>0)reward(h,state)}}
      stage.append(b);
    }
-   note.textContent=message;
+   note.textContent=message;$('searchCandy').textContent='糖果 '+candyCount;
  }
- render();close.onclick=()=>dialog.close();
- dialog.onclose=()=>{running=wasRunning;keys.clear();forceGameDraw=true;updateSearchPrompt();if(!preview)$('hint').textContent='已返回房屋探索。'};
- dialog.showModal();close.focus();
+ const f=p.fadeMs??300,z=p.zoomMs??600;
+ async function exit(){if(closing||!dialog.open)return;closing=true;dialog.classList.add('search-black');await searchWait(f);if(!preview){fade.style.transition='none';fade.classList.add('black');}dialog.close();if(!preview){searchCamera(p,false);await searchWait(30);fade.style.transition='opacity '+f+'ms';fade.classList.remove('black');await searchWait(Math.max(f,z));}dialog.classList.remove('search-black');running=wasRunning;keys.clear();forceGameDraw=true;updateSearchPrompt();searchTransitionBusy=false;if(!preview)$('hint').textContent='已返回房屋探索。'}
+ close.onclick=exit;dialog.oncancel=e=>{e.preventDefault();exit()};dialog.onclose=()=>{if(!closing){searchCamera(p,false);fade.classList.remove('black');running=wasRunning;keys.clear();searchTransitionBusy=false}};
+ if(!preview){searchCamera(p,true);await searchWait(z);fade.style.transition='opacity '+f+'ms';fade.classList.add('black');await searchWait(f)}
+ render();dialog.classList.add('search-black');dialog.style.setProperty('--search-fade',f+'ms');dialog.showModal();close.focus();await searchWait(30);dialog.classList.remove('search-black');fade.classList.remove('black');
 }
