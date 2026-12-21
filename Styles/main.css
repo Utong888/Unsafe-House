@@ -40,3 +40,21 @@
 .dog-choice.dog-result{inset:0;width:100%;transform:none;display:flex;align-items:center;justify-content:center;flex-direction:column;border:0;border-radius:0;background:#130d0dee}
 .dog-result small{color:#b89b80;margin-bottom:14px}.dog-result h2{font-size:clamp(25px,4vw,45px);color:#dd9b8a}
 #dogPhase{color:#dbc3a3}
+
+/* Shared dialogue UI. One skin drives all story nodes and choice buttons. */
+.story-dialogue{position:absolute;z-index:1500;left:50%;bottom:var(--dialogue-bottom,9%);transform:translateX(-50%);width:min(var(--dialogue-width,560px),92%);color:var(--dialogue-title);text-align:center;max-height:90%;overflow:auto}
+.story-panel{padding:var(--dialogue-padding,20px);background-color:var(--dialogue-panel);background-color:color-mix(in srgb,var(--dialogue-panel) calc(var(--dialogue-opacity,.94)*100%),transparent);background-image:var(--dialogue-panel-image,none);background-size:100% 100%;background-repeat:no-repeat;border:var(--dialogue-panelBorderWidth,1px) solid var(--dialogue-border);border-radius:var(--dialogue-radius,4px);box-shadow:0 10px 42px #0009;}
+.story-panel h2{font-size:var(--dialogue-titleSize,24px);color:var(--dialogue-title);font-weight:600;margin:0 0 9px;white-space:pre-wrap;overflow-wrap:anywhere}
+.story-panel p{font-size:var(--dialogue-bodySize,16px);color:var(--dialogue-body);margin:4px 0 14px;white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere}
+.story-panel small{display:block;color:var(--dialogue-body);margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.story-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.story-actions button{flex:1 1 110px;min-height:var(--dialogue-buttonHeight,42px);margin:0;padding:10px 14px;background-color:var(--dialogue-button);background-image:var(--dialogue-button-image,none);background-size:100% 100%;background-repeat:no-repeat;border:var(--dialogue-buttonBorderWidth,1px) solid var(--dialogue-buttonBorder);border-radius:var(--dialogue-radius,4px);color:var(--dialogue-buttonText);font-size:var(--dialogue-buttonSize,16px);white-space:pre-wrap;overflow-wrap:anywhere}
+.story-actions button:hover{background-color:var(--dialogue-hover);background-image:var(--dialogue-hover-image,var(--dialogue-button-image,none))}
+.story-actions button:active{background-color:var(--dialogue-pressed);background-image:var(--dialogue-pressed-image,var(--dialogue-hover-image,var(--dialogue-button-image,none)))}
+.story-actions button:focus-visible{outline:2px solid var(--dialogue-title);outline-offset:2px}
+.story-dialogue.story-result{inset:0;transform:none;width:100%;max-height:none;background:#100d0de8;display:grid;place-items:center;padding:12px}
+.story-result .story-panel{width:min(var(--dialogue-width,560px),92%);max-height:90%;overflow:auto}
+.dialogue-editor-preview{position:relative;min-height:320px;aspect-ratio:16/8;background:radial-gradient(ellipse at center,#4b4035,#1c1917);border:1px solid #6e6052;margin-bottom:14px;overflow:hidden}
+.dialogue-asset-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #ffffff15}
+.dialogue-asset-row img{width:auto;max-width:140px!important;max-height:80px!important;object-fit:contain}
+#fileView textarea{background:#1b2023;border:1px solid #4e5a60;color:#e5e6e7;padding:8px;resize:vertical;width:100%;border-radius:4px}

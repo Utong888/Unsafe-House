@@ -1,0 +1,40 @@
+// Shared dialogue content + one global skin. All narrative choices use this renderer.
+const DIALOGUE_DEFAULTS={
+ 'dog.wake':{name:'狗窝 · 是否叫醒',title:'狗狗还在睡觉。',body:'要叫醒它吗？',choices:{wake:'叫醒狗狗',sleep:'不叫醒'}},
+ 'dog.hungry':{name:'狗窝 · 索糖',title:'它醒了。',body:'它盯着你手里的糖果。',choices:{feed:'喂它糖',refuse:'不喂糖'}},
+ 'dog.defer':{name:'狗窝 · 开局不叫醒',title:'让它继续睡吧。',body:'',choices:{back:'返回'}},
+ 'dog.refused-night':{name:'狗窝 · 晚间不叫醒',title:'让它继续睡吧。',body:'',choices:{back:'返回'}},
+ 'dog.fed':{name:'狗窝 · 喂糖后',title:'它安静下来了。',body:'可是它的眼睛……',choices:{back:'返回'}},
+ 'dog-death':{name:'结局 · 狗窝死亡',title:'死亡结局',body:'狗怪物袭击了你。',caption:'成就已解锁 · 名称待定',choices:{restart:'重新开始本局'}},
+ 'window-death':{name:'结局 · 后院破窗',title:'死亡结局',body:'夜晚，后院无人守护。逃犯砸开窗户进入了房间。',caption:'后院破窗 · 结局测试',choices:{restart:'重新开始本局'}},
+ 'dog-protects':{name:'结局 · 狗怪物保护',title:'特殊剧情',body:'逃犯来到后院，狗怪物吞食了逃犯。',caption:'条件演示 · 不代表无条件通关',choices:{restart:'重新开始本局'}},
+ 'dog-ready':{name:'结局 · 后院安全',title:'后院安全状态已完成',body:'此次测试中逃犯没有到达后院。',caption:'最终结局仍需其余安全条件判定',choices:{restart:'重新开始本局'}}
+};
+const DIALOGUE_SKIN={panel:'#171310',border:'#a08a69',title:'#f0e3d3',body:'#d5c5b4',button:'#382c24',hover:'#554235',pressed:'#241b16',buttonText:'#fff7e6',buttonBorder:'#9e8669',titleSize:24,bodySize:16,buttonSize:16,width:560,padding:20,radius:4,opacity:94,bottom:9,panelBorderWidth:1,buttonBorderWidth:1,buttonHeight:42};
+const DIALOGUE_ASSETS={panel:'search_ui_dialogue_panel',button:'search_ui_dialogue_button',hover:'search_ui_dialogue_hover',pressed:'search_ui_dialogue_pressed'};
+for(const [key,id] of Object.entries(DIALOGUE_ASSETS)){materialDefs[id]=['全局对话 · '+key,'#362620'];materials[id]=null}
+let dialogueConfig={skin:{...DIALOGUE_SKIN},text:{}};
+function dialogueData(){return JSON.parse(JSON.stringify(dialogueConfig))}
+function loadDialogue(raw){
+ const skin={...DIALOGUE_SKIN},text={};
+ const ranges={titleSize:[12,56],bodySize:[10,42],buttonSize:[10,42],width:[260,1050],padding:[8,55],radius:[0,40],opacity:[0,100],bottom:[2,25],panelBorderWidth:[0,8],buttonBorderWidth:[0,8],buttonHeight:[30,100]};
+ for(const [k,v] of Object.entries(raw?.skin||{})){if(ranges[k]&&Number.isFinite(v))skin[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));else if(typeof DIALOGUE_SKIN[k]==='string'&&typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))skin[k]=v;}
+ for(const [id,d] of Object.entries(DIALOGUE_DEFAULTS)){let o=raw?.text?.[id];if(!o||typeof o!=='object')continue;let t={};for(const k of ['title','body','caption'])if(typeof o[k]==='string'&&Object.hasOwn(d,k))t[k]=o[k].slice(0,800);t.choices={};for(const k of Object.keys(d.choices))if(typeof o.choices?.[k]==='string'&&o.choices[k].trim())t.choices[k]=o.choices[k].slice(0,100);text[id]=t;}
+ dialogueConfig={skin,text};
+}
+function dialogueText(id){const d=DIALOGUE_DEFAULTS[id]||{title:'',body:'',choices:{}};const o=dialogueConfig.text[id]||{};return {...d,...o,choices:{...d.choices,...o.choices}}}
+function styleDialogue(block){
+ const s=dialogueConfig.skin;for(const [k,v] of Object.entries(s)){let value=typeof v==='number'?(k==='opacity'?String(v/100):k==='bottom'?v+'%':v+'px'):v;block.style.setProperty('--dialogue-'+k,value)}
+ for(const [key,id] of Object.entries(DIALOGUE_ASSETS)){const url=overrides[id];if(url)block.style.setProperty('--dialogue-'+key+'-image','url("'+url+'")');}
+}
+function renderStoryDialogue(stage,id,handlers={},options={}){
+ const d=dialogueText(id),block=document.createElement('section');block.className='story-dialogue';block.dataset.dialogue=id;styleDialogue(block);
+ if(options.result)block.classList.add('story-result');
+ const panel=document.createElement('div');panel.className='story-panel';block.append(panel);
+ if(d.caption){const cap=document.createElement('small');cap.textContent=d.caption;panel.append(cap)}
+ if(d.title){const h=document.createElement('h2');h.textContent=d.title;panel.append(h)}
+ if(d.body){const p=document.createElement('p');p.textContent=d.body;panel.append(p)}
+ const actions=document.createElement('div');actions.className='story-actions';
+ for(const [key,label] of Object.entries(d.choices)){const b=document.createElement('button');b.type='button';b.textContent=options.preview&&key==='restart'?'结束预览':label;b.dataset.choice=key;b.onclick=handlers[key]||(()=>{});actions.append(b)}
+ panel.append(actions);stage.append(block);return block
+}
