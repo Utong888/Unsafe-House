@@ -124,6 +124,9 @@ async function openSearchDialog(p,preview=false){
      const art=searchImage(searchAssetId(p,h.id,state.opened?'open':'closed'))||((type==='drag'||type==='dragX'||type==='pickup'||type==='push')?searchImage(searchAssetId(p,h.id,'closed')):null);
      if(art){const img=document.createElement('img');img.src=art;img.alt='';img.draggable=false;b.append(img);b.classList.add('has-art')}
      const lab=document.createElement('span');lab.className='search-hotspot-text';lab.textContent=type==='pickup'?(art?'':'🍬'):type==='search'?(state.collected?'已拾取':state.opened?(h.candy?'🍬 拾取 '+h.candy:'空的'):(!art&&demo?h.name:'')):(!art&&demo?h.name+(state.opened?'（开）':''):'');b.append(lab);b.setAttribute('aria-label',h.name);
+     // Open one-way foreground sprites are purely visual: their transparent rectangular
+     // hitbox must never intercept clicks intended for the revealed candy.
+     if(type==='push'&&state.opened){b.style.pointerEvents='none';b.tabIndex=-1;b.setAttribute('aria-disabled','true')}
      if(type==='drag'||type==='dragX'){
        b.style.touchAction='none';let drag=null;
        b.onpointerdown=e=>{if(e.button!==0)return;const sr=stage.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:r.x,sy:r.y,w:sr.width,h:sr.height};b.setPointerCapture(e.pointerId);b.classList.add('dragging');e.preventDefault()};
