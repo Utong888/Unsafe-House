@@ -100,3 +100,12 @@
 .story-line-editor textarea{min-height:64px;resize:vertical;background:#171b1e;color:#eee;border:1px solid #667;border-radius:4px;padding:8px}
 .story-line-editor button{margin:1px!important}
 @media(max-width:700px){.story-line-editor{grid-template-columns:1fr 1fr}.story-line-editor textarea{grid-column:span 2}}
+
+.visitor-actor{position:absolute;z-index:20;object-fit:contain;pointer-events:none;filter:drop-shadow(0 9px 12px #0005)}
+.visitor-actor.actor-enter{animation:visitor-appear .22s ease-out both}
+@keyframes visitor-appear{from{opacity:.25}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.visitor-actor.actor-enter{animation:none}}
+.visitor-appearance-preview{position:relative;width:min(100%,560px);aspect-ratio:16/10;background:#211a16;overflow:hidden;margin:8px auto;border:1px solid #59666a}
+.visitor-appearance-preview img{position:absolute;max-width:none!important;max-height:none!important}
+.story-line-editor{grid-template-columns:minmax(80px,1fr) minmax(140px,3fr) minmax(80px,1fr) auto auto auto}
+@media(max-width:700px){.story-line-editor{grid-template-columns:1fr 1fr}}
