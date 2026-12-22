@@ -89,14 +89,14 @@ function searchState(p,h,store=searchProgress){const k=p.id+':'+h.id;return stor
 function searchDone(p){if(p.id==='doghouse')return dogSearchDone();const rewards=p.hotspots.filter(h=>h.candy>0&&(h.type==='pickup'||!h.type||h.type==='search'));const targets=rewards.length?rewards:p.hotspots.filter(h=>!h.type||h.type==='search');return targets.length>0&&targets.every(h=>{const s=searchProgress[p.id+':'+h.id];return !!s&&(h.candy>0?s.collected:s.opened)})}
 function searchDistance(p){return Math.hypot(player.x-p.x,player.y-p.y)}
 function nearestSearch(){return searchPoints.filter(p=>p.enabled&&!searchDone(p)&&searchDistance(p)<=p.range).sort((a,b)=>searchDistance(a)-searchDistance(b))[0]}
-function updateSearchPrompt(){const prompt=document.getElementById('searchPrompt');if(!prompt)return;const p=nearestSearch();const text=p?(p.id==='doghouse'&&dogStory.phase==='safety'?'E · 检查狗狗':'E · 搜索'+p.name):'';if(prompt.textContent!==text)prompt.textContent=text;}
+function updateSearchPrompt(){const prompt=document.getElementById('searchPrompt');if(!prompt)return;const p=nearestSearch();const text=mainStoryPrompt()||(p?(p.id==='doghouse'&&dogStory.phase==='safety'?'E · 检查狗狗':'E · 搜索'+p.name):'');if(prompt.textContent!==text)prompt.textContent=text;}
 function updateCandyCount(){let el=document.getElementById('candyCount');if(el)el.textContent='糖果 '+candyCount+(dogStory.token?' · 狗窝糖果 1':'');}
 function renderSearchMarkers(){const key=JSON.stringify([flat,whitebox,searchRevision,searchPoints.map(p=>[p.id,p.x,p.y,p.size,p.enabled,searchDone(p)])]);if(key===searchMarkerKey)return searchMarkerCanvas;searchMarkerKey=key;
  sg.clearRect(0,0,1120,720);if(whitebox)return searchMarkerCanvas;
  for(const p of searchPoints){if(!p.enabled||searchDone(p))continue;const [x,y]=project(p.x,p.y,1),radius=p.size*2.15;const g=sg.createRadialGradient(x,y,0,x,y,radius);g.addColorStop(0,'rgba(255,250,230,.80)');g.addColorStop(.22,'rgba(255,250,238,.46)');g.addColorStop(.55,'rgba(250,248,240,.19)');g.addColorStop(1,'rgba(255,255,255,0)');sg.fillStyle=g;sg.fillRect(x-radius,y-radius,radius*2,radius*2);sg.beginPath();sg.ellipse(x,y,p.size*.48,p.size*.40,0,0,Math.PI*2);sg.fillStyle='rgba(255,255,247,.72)';sg.fill();}
  return searchMarkerCanvas;
 }
-function resetSearchProgress(){searchProgress={};candyCount=0;resetDogStory();updateCandyCount();invalidateSearchMarkers()}
+function resetSearchProgress(){searchProgress={};candyCount=0;resetDogStory();resetMainStory();updateCandyCount();invalidateSearchMarkers()}
 function searchImage(id){return overrides[id]||null}
 function searchFallback(p){if(p.id==='doghouse')return '';let im=materials[furnitureIds[p.object]];return im instanceof HTMLCanvasElement?im.toDataURL():im?.src||''}
 let searchTransitionBusy=false;
@@ -109,7 +109,18 @@ function searchVisible(p,h,states){if(!searchPresent(p,h,states))return false;co
 async function openSearchDialog(p,preview=false){
  const dialog=$('searchDialog'),title=$('searchTitle'),stage=$('searchStage'),note=$('searchNote'),close=$('searchClose'),fade=$('searchFade');
  if(dialog.open||searchTransitionBusy)return;searchTransitionBusy=true;const wasRunning=running;running=false;keys.clear();const states=preview?{}:searchProgress;const isDog=p.id==='doghouse',story=preview?newDogStory():dogStory;
- title.textContent=preview?'预览':p.name;let closing=false;
+ title.textContent=preview?'预览':p.name;let closing=false,dogBusy=false,dogRaf=0,dogRemaining=0,dogLast=0;
+ function stopDogTimer(){if(dogRaf)cancelAnimationFrame(dogRaf);dogRaf=0}
+ function updateDogProgress(ratio){const bar=stage.querySelector('.dog-choice-progress');if(bar){bar.setAttribute('aria-valuenow',String(Math.round(ratio*100)));bar.querySelector('.dog-choice-fill').style.transform='scaleX('+ratio+')';bar.classList.toggle('urgent',ratio<.375)}dialog.style.setProperty('--dog-pressure',String(1-ratio))}
+ function startDogTimer(){stopDogTimer();if(preview||!dialog.open||story.status!=='hungry')return;dogRemaining=dogEffects().seconds*1000;dogLast=performance.now();updateDogProgress(1);
+  const tick=now=>{if(!dialog.open||story.status!=='hungry'||dogBusy){stopDogTimer();return}const delta=now-dogLast;dogLast=now;if(!document.hidden)dogRemaining=Math.max(0,dogRemaining-delta);updateDogProgress(Math.max(0,dogRemaining/(dogEffects().seconds*1000)));if(dogRemaining<=0){dogRaf=0;runDogChoice('refuse');return}dogRaf=requestAnimationFrame(tick)};dogRaf=requestAnimationFrame(tick)
+ }
+ async function runDogChoice(action){if(dogBusy||closing||!dialog.open)return;const from=story.status;const valid=(from==='choice'&&['wake','sleep'].includes(action))||(from==='hungry'&&((action==='feed'&&story.token)||action==='refuse'));if(!valid)return;dogBusy=true;stopDogTimer();
+  const transition=action==='wake'||from==='hungry',ms=dogEffects().fadeMs;if(transition){stage.inert=true;dialog.style.setProperty('--search-fade',ms+'ms');dialog.classList.add('search-black');await searchWait(ms)}
+  if(!dialog.open){dogBusy=false;stage.inert=false;return}if(chooseDog(story,action)){if(!preview){updateCandyCount();invalidateSearchMarkers()}render()}
+  if(transition){await searchWait(20);dialog.classList.remove('search-black');await searchWait(ms);dialog.style.setProperty('--search-fade',f+'ms')}
+  stage.inert=false;dogBusy=false;if(story.status==='hungry')startDogTimer()
+ }
  if(isDog&&story.phase==='safety'&&story.status==='deferred')story.status='choice';
  function reward(h,s){if(s.collected)return;s.collected=true;
  if(isDog){story.token=true;story.collected=true;story.status='choice';if(!preview){updateCandyCount();invalidateSearchMarkers()}render('找到了碗下的糖果。');return}
@@ -152,11 +163,11 @@ async function openSearchDialog(p,preview=false){
    }
    refreshPickupAccess();note.textContent=message;$('searchCandy').textContent='糖果 '+candyCount+(isDog&&story.token?' · 狗窝糖果 1':'');
    close.disabled=false;close.hidden=false;close.style.display='';
-   if(isDog)renderDogChoices(stage,story,preview,render,exit,close);
+   if(isDog){const e=dogEffects();dialog.style.setProperty('--dog-danger-color',e.dangerColor);dialog.style.setProperty('--dog-danger-opacity',String(e.dangerOpacity/100));dialog.classList.toggle('dog-danger',story.status==='hungry');if(story.status!=='hungry')dialog.style.removeProperty('--dog-pressure');if(dogChoiceLocked(story))for(const b of stage.querySelectorAll('[data-hotspot]')){b.style.pointerEvents='none';b.tabIndex=-1;b.disabled=true}renderDogChoices(stage,story,preview,render,exit,close,runDogChoice);}
  }
  const f=p.fadeMs??300,z=p.zoomMs??600;
- async function exit(){if(closing||!dialog.open||(isDog&&dogChoiceLocked(story)))return;closing=true;dialog.classList.add('search-black');await searchWait(f);if(!preview){fade.style.transition='none';fade.classList.add('black');}dialog.close();if(!preview){searchCamera(p,false);await searchWait(30);fade.style.transition='opacity '+f+'ms';fade.classList.remove('black');await searchWait(Math.max(f,z));}dialog.classList.remove('search-black');running=wasRunning;keys.clear();forceGameDraw=true;updateSearchPrompt();searchTransitionBusy=false;if(!preview)$('hint').textContent='已返回房屋探索。'}
- close.onclick=exit;dialog.oncancel=e=>{e.preventDefault();exit()};dialog.onclose=()=>{if(!closing){searchCamera(p,false);fade.classList.remove('black');running=wasRunning;keys.clear();searchTransitionBusy=false}};
+ async function exit(){if(closing||dogBusy||!dialog.open||(isDog&&dogChoiceLocked(story)))return;closing=true;stopDogTimer();dialog.classList.remove('dog-danger');dialog.classList.add('search-black');await searchWait(f);if(!preview){fade.style.transition='none';fade.classList.add('black');}dialog.close();if(!preview){searchCamera(p,false);await searchWait(30);fade.style.transition='opacity '+f+'ms';fade.classList.remove('black');await searchWait(Math.max(f,z));}dialog.classList.remove('search-black');running=wasRunning;keys.clear();forceGameDraw=true;updateSearchPrompt();searchTransitionBusy=false;if(!preview){$('hint').textContent='已返回房屋探索。';window.updateModuleTestStatus?.();onStorySearchReturn(p)}}
+ close.onclick=exit;dialog.oncancel=e=>{e.preventDefault();exit()};dialog.onclose=()=>{stopDogTimer();stage.inert=false;dialog.classList.remove('dog-danger');if(!closing){searchCamera(p,false);fade.classList.remove('black');running=wasRunning;keys.clear();searchTransitionBusy=false}};
  if(!preview){searchCamera(p,true);await searchWait(z);fade.style.transition='opacity '+f+'ms';fade.classList.add('black');await searchWait(f)}
- render();dialog.classList.add('search-black');dialog.style.setProperty('--search-fade',f+'ms');dialog.showModal();close.focus();await searchWait(30);dialog.classList.remove('search-black');fade.classList.remove('black');
+ render();dialog.classList.add('search-black');dialog.style.setProperty('--search-fade',f+'ms');dialog.showModal();close.focus();await searchWait(30);dialog.classList.remove('search-black');fade.classList.remove('black');if(isDog&&story.status==='hungry'){await searchWait(f);startDogTimer()}
 }

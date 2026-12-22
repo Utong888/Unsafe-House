@@ -24,6 +24,13 @@ function dialoguePanel(){
   input.onchange=async()=>{try{const f=input.files[0];if(!f)return;if(f.size>20*1024*1024)throw Error('图片最大 20 MB');await applyMaterial(id,await optimizeImage(f,id,false));dirty();await saveAllConfig('替换全局剧情皮肤');dialoguePanel();$('dialogueSaveStatus').textContent='皮肤已替换并保存。'}catch(e){status.textContent='保存失败：'+e.message}};
   const rm=el('button','恢复默认图片',wrap);rm.disabled=!overrides[id];rm.onclick=()=>{if(confirm('恢复该皮肤的默认外观？')){delete overrides[id];materials[id]=null;dialoguePanel();$('dialogueSaveStatus').textContent='已修改，尚未保存。'}};
  }
+ if(selectedDialogue==='dog.hungry'){
+  el('h3','怪物限时选择与演出');
+  el('p','玩家仅看到进度条；倒计时数值只在此处配置。超时按逃跑分支处理。编辑预览不倒计时。');
+  const e=dialogueConfig.dogEffects??={...DOG_EFFECT_DEFAULTS},fx=el('div');fx.className='editor-fields';
+  for(const [key,label,min,max] of [['seconds','选择时限（秒）',2,60],['fadeMs','单次渐暗/渐亮（ms）',0,1000],['barHeight','进度条高度（px）',3,24],['dangerOpacity','红色警示强度 %',0,100]]){const l=el('label',label,fx),i=el('input','',l);i.type='number';i.min=min;i.max=max;i.value=e[key];i.onchange=()=>{if(!i.value||!Number.isFinite(+i.value))return;e[key]=Math.max(min,Math.min(max,+i.value));i.value=e[key];dirty()}}
+  for(const [key,label] of [['barColor','进度条颜色'],['dangerColor','警示颜色']]){const l=el('label',label,fx),i=el('input','',l);i.type='color';i.value=e[key];i.oninput=()=>{e[key]=i.value;dirty()}}
+ }
  el('h3','全局文字与尺寸');
  const labels={titleSize:'标题字号',bodySize:'正文字号',buttonSize:'按钮字号',width:'对话框宽度（px）',padding:'内边距（px）',radius:'圆角（px）',opacity:'背景及图片不透明度 %',bottom:'离底部距离 %',panelBorderWidth:'对话框边框宽度',buttonBorderWidth:'按钮边框宽度',buttonHeight:'按钮最小高度',centerX:'水平中心 X %',maxHeight:'最大高度占画面 %'};
  const skinFields=el('div');skinFields.className='editor-fields';

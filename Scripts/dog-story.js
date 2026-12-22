@@ -18,11 +18,11 @@ function chooseDog(s,action){
  return false;
 }
 function simulateDogEnding(burglarReachesYard=true){if(dogStory.phase!=='safety'||dogChoiceLocked(dogStory))return false;dogStory.phase='ended';dogStory.result=dogStory.status==='fed'?(burglarReachesYard?'dog-protects':'dog-ready'):'window-death';updateDogHUD();invalidateSearchMarkers();return true}
-function renderDogChoices(stage,s,preview,render,exit,close){
+function renderDogChoices(stage,s,preview,render,exit,close,runChoice){
  const lock=dogChoiceLocked(s);close.disabled=lock;close.hidden=lock;close.style.display=lock?'none':'';
- const choose=(action)=>{if(!chooseDog(s,action))return;if(!preview){updateCandyCount();invalidateSearchMarkers()}render()};
+ const choose=runChoice||((action)=>{if(!chooseDog(s,action))return;if(!preview){updateCandyCount();invalidateSearchMarkers()}render()});
  if(s.result){
-  renderStoryDialogue(stage,s.result,{restart:()=>{s.result=null;s.status='unseen';if(!preview){resetSearchProgress();player={...MAP.spawn};resetOpenings()}exit()}},{result:true,preview});return;
+  renderStoryDialogue(stage,s.result,{restart:()=>{s.result=null;s.status='unseen';if(!preview){resetSearchProgress();player={...MAP.spawn};resetOpenings();beginMainStory(typeof testMode!=='undefined'?testMode:'game')}exit()}},{result:true,preview});return;
  }
  const nodes={choice:'dog.wake',hungry:'dog.hungry',deferred:'dog.defer','refused-night':'dog.refused-night',fed:'dog.fed'};
  if(!nodes[s.status])return;

@@ -15,14 +15,16 @@ const DIALOGUE_LAYOUT_RANGES={titleSize:[12,56],bodySize:[10,42],buttonSize:[10,
 const COMPACT_HUNGRY_LAYOUT={width:420,padding:8,opacity:45,bottom:1,titleSize:18,bodySize:13,buttonSize:13,buttonHeight:30,centerX:50,maxHeight:35,panelBorderWidth:0};
 const DIALOGUE_ASSETS={panel:'search_ui_dialogue_panel',button:'search_ui_dialogue_button',hover:'search_ui_dialogue_hover',pressed:'search_ui_dialogue_pressed'};
 for(const [key,id] of Object.entries(DIALOGUE_ASSETS)){materialDefs[id]=['全局对话 · '+key,'#362620'];materials[id]=null}
-let dialogueConfig={skin:{...DIALOGUE_SKIN},text:{},layouts:{}};
+const DOG_EFFECT_DEFAULTS={seconds:8,fadeMs:250,barHeight:8,barColor:'#b94a3b',dangerColor:'#b31313',dangerOpacity:65};
+let dialogueConfig={skin:{...DIALOGUE_SKIN},text:{},layouts:{},dogEffects:{...DOG_EFFECT_DEFAULTS}};
+function dogEffects(){return {...DOG_EFFECT_DEFAULTS,...dialogueConfig.dogEffects}}
 function dialogueData(){return JSON.parse(JSON.stringify(dialogueConfig))}
 function loadDialogue(raw){
  const skin={...DIALOGUE_SKIN},text={};
  const ranges=DIALOGUE_LAYOUT_RANGES;
  for(const [k,v] of Object.entries(raw?.skin||{})){if(ranges[k]&&Number.isFinite(v))skin[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));else if(typeof DIALOGUE_SKIN[k]==='string'&&typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))skin[k]=v;}
  for(const [id,d] of Object.entries(DIALOGUE_DEFAULTS)){let o=raw?.text?.[id];if(!o||typeof o!=='object')continue;let t={};for(const k of ['title','body','caption'])if(typeof o[k]==='string'&&Object.hasOwn(d,k))t[k]=o[k].slice(0,800);t.choices={};for(const k of Object.keys(d.choices))if(typeof o.choices?.[k]==='string'&&o.choices[k].trim())t.choices[k]=o.choices[k].slice(0,100);text[id]=t;}
- const layouts={};for(const [id,rawLayout] of Object.entries(raw?.layouts||{})){if(!Object.hasOwn(DIALOGUE_DEFAULTS,id)||!rawLayout||typeof rawLayout!=='object')continue;const l={};for(const [k,v] of Object.entries(rawLayout))if(ranges[k]&&Number.isFinite(v))l[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));layouts[id]=l;}dialogueConfig={skin,text,layouts};
+ const layouts={};for(const [id,rawLayout] of Object.entries(raw?.layouts||{})){if(!Object.hasOwn(DIALOGUE_DEFAULTS,id)||!rawLayout||typeof rawLayout!=='object')continue;const l={};for(const [k,v] of Object.entries(rawLayout))if(ranges[k]&&Number.isFinite(v))l[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));layouts[id]=l;}const dogEffects={...DOG_EFFECT_DEFAULTS};for(const [k,min,max] of [['seconds',2,60],['fadeMs',0,1000],['barHeight',3,24],['dangerOpacity',0,100]])if(Number.isFinite(raw?.dogEffects?.[k]))dogEffects[k]=Math.min(max,Math.max(min,raw.dogEffects[k]));for(const k of ['barColor','dangerColor'])if(/^#[0-9a-f]{6}$/i.test(raw?.dogEffects?.[k]||''))dogEffects[k]=raw.dogEffects[k];dialogueConfig={skin,text,layouts,dogEffects};
 }
 function dialogueText(id){const d=DIALOGUE_DEFAULTS[id]||{title:'',body:'',choices:{}};const o=dialogueConfig.text[id]||{};return {...d,...o,choices:{...d.choices,...o.choices}}}
 function styleDialogue(block,id){
@@ -30,7 +32,7 @@ function styleDialogue(block,id){
  for(const [key,id] of Object.entries(DIALOGUE_ASSETS)){const url=overrides[id];if(url)block.style.setProperty('--dialogue-'+key+'-image','url("'+url+'")');}
 }
 function renderStoryDialogue(stage,id,handlers={},options={}){
- const d=dialogueText(id),block=document.createElement('section');block.className='story-dialogue';block.dataset.dialogue=id;styleDialogue(block,id);
+ const d=options.content||dialogueText(id),block=document.createElement('section');block.className='story-dialogue';block.dataset.dialogue=id;styleDialogue(block,id);
  if(options.result)block.classList.add('story-result');
  const panel=document.createElement('div');panel.className='story-panel';block.append(panel);
  if(d.caption){const cap=document.createElement('small');cap.textContent=d.caption;panel.append(cap)}
@@ -38,5 +40,6 @@ function renderStoryDialogue(stage,id,handlers={},options={}){
  if(d.body){const p=document.createElement('p');p.textContent=d.body;panel.append(p)}
  const actions=document.createElement('div');actions.className='story-actions';
  for(const [key,label] of Object.entries(d.choices)){const b=document.createElement('button');b.type='button';b.textContent=options.preview&&key==='restart'?'结束预览':label;b.dataset.choice=key;b.onclick=handlers[key]||(()=>{});actions.append(b)}
- panel.append(actions);stage.append(block);return block
+ if(id==='dog.hungry'){const e=dogEffects(),bar=document.createElement('div'),fill=document.createElement('div');bar.className='dog-choice-progress';bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','选择剩余进度');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow','100');bar.style.setProperty('--dog-bar-height',e.barHeight+'px');bar.style.setProperty('--dog-bar-color',e.barColor);fill.className='dog-choice-fill';bar.append(fill);panel.append(bar)}
+ if(options.advance){const hint=document.createElement('small');hint.className='story-advance-hint';hint.textContent='点击继续';panel.append(hint);panel.tabIndex=0;panel.setAttribute('role','button');panel.setAttribute('aria-label','继续对话');panel.onclick=options.advance;panel.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();options.advance()}}}else if(Object.keys(d.choices).length)panel.append(actions);stage.append(block);return block
 }

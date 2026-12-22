@@ -68,3 +68,35 @@
 .dog-whitebox .item-dragX{background:#56463a;border:2px solid #a89071;border-radius:50%}
 .dialogue-editor-preview{aspect-ratio:16/10;background-size:100% 100%;background-position:center}
 .dialogue-preview-monster{position:absolute;object-fit:cover;max-width:none!important;max-height:none!important;pointer-events:none}
+
+/* Dog encounter: visual countdown only, no numerical clock. */
+.dog-choice-progress{height:var(--dog-bar-height,8px);background:#1a1210c9;border:1px solid #ad78654f;border-radius:999px;overflow:hidden;margin:6px 0 10px}
+.dog-choice-fill{height:100%;width:100%;background:var(--dog-bar-color,#b94a3b);transform-origin:left center;transform:scaleX(1);border-radius:999px;box-shadow:0 0 8px #c04c3d77}
+.dog-choice-progress.urgent .dog-choice-fill{filter:brightness(1.45)}
+#searchDialog.dog-danger::before{content:'';position:absolute;inset:0;z-index:1490;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,color-mix(in srgb,var(--dog-danger-color,#b31313) 45%,transparent) 78%,var(--dog-danger-color,#b31313) 100%);opacity:calc(var(--dog-danger-opacity,.65) * (.65 + var(--dog-pressure,0)*.35));animation:dog-warning 2.4s ease-in-out infinite}
+@keyframes dog-warning{0%,100%{filter:brightness(.8)}50%{filter:brightness(1.13)}}
+@media(prefers-reduced-motion:reduce){#searchDialog.dog-danger::before{animation:none}}
+.module-test-card{padding:12px;border:1px solid #4b5a5e;border-radius:7px;margin:10px 0;background:#20282b}
+.module-test-card h4{margin:0 0 8px;color:#e4d7c0}.module-test-card p{margin:5px 0 12px;line-height:1.5}
+.module-test-card button{margin:4px 4px 4px 0}
+#testModeStatus{color:#efbd7a;font-weight:600}
+
+#game{position:relative}
+#storyOverlay{position:absolute;inset:0;pointer-events:none;z-index:18;overflow:hidden}
+#storyOverlay[hidden],#storyBubble[hidden],#storyKnife[hidden],#storyKnife img[hidden]{display:none!important}
+#storyBubble{position:absolute;transform:translate(-50%,-100%);text-align:center;padding:10px 12px;line-height:1.5;border:1px solid;box-shadow:0 4px 12px #0005;background-size:100% 100%;white-space:pre-wrap;overflow-wrap:anywhere;max-width:75%;font-weight:500}
+#storyBubble:after{content:'';position:absolute;top:100%;left:calc(50% - 6px);width:10px;height:10px;background:inherit;transform:translateY(-5px) rotate(45deg);border-bottom:1px solid;border-right:1px solid;border-color:inherit}
+#storyBubble[data-kind=player]:after{width:7px;height:7px;border-radius:50%;border:none;transform:none;top:calc(100% + 4px);box-shadow:2px 9px 0 -1px #d9cbb2}
+#storyBubble.knocking{animation:knock-pulse 1.9s ease-in-out infinite;width:auto!important;min-width:85px}
+@keyframes knock-pulse{0%,100%{filter:brightness(.8)}50%{filter:brightness(1.13)}}
+#storyKnife{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center}
+#storyKnife img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#storyKnife span{z-index:1;color:#fff3cf;text-shadow:0 0 7px white,0 0 19px #fff5d0;font-size:21px}
+.story-advance-hint{color:var(--dialogue-body)!important;font-size:12px!important;opacity:.75;text-align:right;margin-top:9px!important;margin-bottom:0!important}
+.story-panel[role=button]{cursor:pointer}
+.visitor-stage{background:radial-gradient(ellipse at 50% 38%,#5c4b36,#211a16 55%,#100d0b)}
+.visitor-placeholder{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);color:#c4a98b;border:1px dashed #b69b7977;border-radius:4px;padding:28px;font-size:16px}
+.story-line-editor{display:grid;grid-template-columns:minmax(100px,1fr) minmax(180px,3fr) auto auto auto;gap:6px;align-items:center;margin:8px 0}
+.story-line-editor textarea{min-height:64px;resize:vertical;background:#171b1e;color:#eee;border:1px solid #667;border-radius:4px;padding:8px}
+.story-line-editor button{margin:1px!important}
+@media(max-width:700px){.story-line-editor{grid-template-columns:1fr 1fr}.story-line-editor textarea{grid-column:span 2}}
