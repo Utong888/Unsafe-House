@@ -10,25 +10,27 @@ const DIALOGUE_DEFAULTS={
  'dog-protects':{name:'结局 · 狗怪物保护',title:'特殊剧情',body:'逃犯来到后院，狗怪物吞食了逃犯。',caption:'条件演示 · 不代表无条件通关',choices:{restart:'重新开始本局'}},
  'dog-ready':{name:'结局 · 后院安全',title:'后院安全状态已完成',body:'此次测试中逃犯没有到达后院。',caption:'最终结局仍需其余安全条件判定',choices:{restart:'重新开始本局'}}
 };
-const DIALOGUE_SKIN={panel:'#171310',border:'#a08a69',title:'#f0e3d3',body:'#d5c5b4',button:'#382c24',hover:'#554235',pressed:'#241b16',buttonText:'#fff7e6',buttonBorder:'#9e8669',titleSize:24,bodySize:16,buttonSize:16,width:560,padding:20,radius:4,opacity:94,bottom:9,panelBorderWidth:1,buttonBorderWidth:1,buttonHeight:42};
+const DIALOGUE_SKIN={panel:'#171310',border:'#a08a69',title:'#f0e3d3',body:'#d5c5b4',button:'#382c24',hover:'#554235',pressed:'#241b16',buttonText:'#fff7e6',buttonBorder:'#9e8669',titleSize:24,bodySize:16,buttonSize:16,width:560,padding:20,radius:4,opacity:94,bottom:9,panelBorderWidth:1,buttonBorderWidth:1,buttonHeight:42,centerX:50,maxHeight:90};
+const DIALOGUE_LAYOUT_RANGES={titleSize:[12,56],bodySize:[10,42],buttonSize:[10,42],width:[160,1600],padding:[0,55],radius:[0,40],opacity:[0,100],bottom:[0,85],panelBorderWidth:[0,8],buttonBorderWidth:[0,8],buttonHeight:[20,100],centerX:[0,100],maxHeight:[10,95]};
+const COMPACT_HUNGRY_LAYOUT={width:420,padding:8,opacity:45,bottom:1,titleSize:18,bodySize:13,buttonSize:13,buttonHeight:30,centerX:50,maxHeight:35,panelBorderWidth:0};
 const DIALOGUE_ASSETS={panel:'search_ui_dialogue_panel',button:'search_ui_dialogue_button',hover:'search_ui_dialogue_hover',pressed:'search_ui_dialogue_pressed'};
 for(const [key,id] of Object.entries(DIALOGUE_ASSETS)){materialDefs[id]=['全局对话 · '+key,'#362620'];materials[id]=null}
-let dialogueConfig={skin:{...DIALOGUE_SKIN},text:{}};
+let dialogueConfig={skin:{...DIALOGUE_SKIN},text:{},layouts:{}};
 function dialogueData(){return JSON.parse(JSON.stringify(dialogueConfig))}
 function loadDialogue(raw){
  const skin={...DIALOGUE_SKIN},text={};
- const ranges={titleSize:[12,56],bodySize:[10,42],buttonSize:[10,42],width:[260,1050],padding:[8,55],radius:[0,40],opacity:[0,100],bottom:[2,25],panelBorderWidth:[0,8],buttonBorderWidth:[0,8],buttonHeight:[30,100]};
+ const ranges=DIALOGUE_LAYOUT_RANGES;
  for(const [k,v] of Object.entries(raw?.skin||{})){if(ranges[k]&&Number.isFinite(v))skin[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));else if(typeof DIALOGUE_SKIN[k]==='string'&&typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))skin[k]=v;}
  for(const [id,d] of Object.entries(DIALOGUE_DEFAULTS)){let o=raw?.text?.[id];if(!o||typeof o!=='object')continue;let t={};for(const k of ['title','body','caption'])if(typeof o[k]==='string'&&Object.hasOwn(d,k))t[k]=o[k].slice(0,800);t.choices={};for(const k of Object.keys(d.choices))if(typeof o.choices?.[k]==='string'&&o.choices[k].trim())t.choices[k]=o.choices[k].slice(0,100);text[id]=t;}
- dialogueConfig={skin,text};
+ const layouts={};for(const [id,rawLayout] of Object.entries(raw?.layouts||{})){if(!Object.hasOwn(DIALOGUE_DEFAULTS,id)||!rawLayout||typeof rawLayout!=='object')continue;const l={};for(const [k,v] of Object.entries(rawLayout))if(ranges[k]&&Number.isFinite(v))l[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));layouts[id]=l;}dialogueConfig={skin,text,layouts};
 }
 function dialogueText(id){const d=DIALOGUE_DEFAULTS[id]||{title:'',body:'',choices:{}};const o=dialogueConfig.text[id]||{};return {...d,...o,choices:{...d.choices,...o.choices}}}
-function styleDialogue(block){
- const s=dialogueConfig.skin;for(const [k,v] of Object.entries(s)){let value=typeof v==='number'?(k==='opacity'?String(v/100):k==='bottom'?v+'%':v+'px'):v;block.style.setProperty('--dialogue-'+k,value)}
+function styleDialogue(block,id){
+ const s={...dialogueConfig.skin,...dialogueConfig.layouts[id]};for(const [k,v] of Object.entries(s)){let value=typeof v==='number'?(k==='opacity'?String(v/100):['bottom','centerX','maxHeight'].includes(k)?v+'%':v+'px'):v;block.style.setProperty('--dialogue-'+k,value)}
  for(const [key,id] of Object.entries(DIALOGUE_ASSETS)){const url=overrides[id];if(url)block.style.setProperty('--dialogue-'+key+'-image','url("'+url+'")');}
 }
 function renderStoryDialogue(stage,id,handlers={},options={}){
- const d=dialogueText(id),block=document.createElement('section');block.className='story-dialogue';block.dataset.dialogue=id;styleDialogue(block);
+ const d=dialogueText(id),block=document.createElement('section');block.className='story-dialogue';block.dataset.dialogue=id;styleDialogue(block,id);
  if(options.result)block.classList.add('story-result');
  const panel=document.createElement('div');panel.className='story-panel';block.append(panel);
  if(d.caption){const cap=document.createElement('small');cap.textContent=d.caption;panel.append(cap)}

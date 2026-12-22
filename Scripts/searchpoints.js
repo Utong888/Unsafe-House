@@ -55,9 +55,9 @@ function newSearchLayout(p){
    h(3,'右侧糖果','pickup',56,77,6,5,25,{candy:1,requiresOpen:[1]})
   ];
   case 'doghouse':return [
-   h(0,'喂食碗','push',32,72,26,20,40,{openX:9,openY:72,openW:26,openH:20}),
-   h(1,'碗下的糖果','pickup',43,79,7,8,30,{candy:1,requiresOpen:[0]}),
-   h(2,'狗狗（睡眠 / 怪物 / 喂糖后）','dog',25,17,50,52,15)
+   h(0,'喂食碗','dragX',32,72,26,20,40,{minX:0,maxX:74,openX:9}),
+   h(1,'碗下的糖果','pickup',43,79,7,8,30,{candy:1,blockedBy:[0]}),
+   h(2,'狗狗（睡眠 / 怪物 / 喂糖后）','dog',25,17,50,52,15,{openX:0,openY:0,openW:100,openH:100})
   ];
   default:return [defaultHotspot(p)];
  }
@@ -75,9 +75,10 @@ function loadSearchPoints(raw){
  const migrate=dogMigration||(untouched&&['fridge','bookshelf','flowers'].includes(d.id));
  const source=(d.id==='wardrobe'&&old&&(!orig||untouched))||migrate?newSearchLayout(d):Array.isArray(orig)?orig:defaultSearch(d).hotspots;
  const used=new Set();let hotspots=source.slice(0,MAX_SEARCH_HOTSPOTS).filter(h=>Number.isInteger(h?.id)&&h.id>=0&&h.id<MAX_SEARCH_HOTSPOTS&&!used.has(h.id)&&used.add(h.id)).map(h=>{
-  const x=searchNumber(h.x,33,0,98),y=searchNumber(h.y,28,0,98),w=searchNumber(h.w,Math.min(34,100-x),2,100-x),ht=searchNumber(h.h,Math.min(44,100-y),2,100-y),ox=searchNumber(h.openX,x,0,98),oy=searchNumber(h.openY,y,0,98);
+  const monster=h.type==='dog',bowl=d.id==='doghouse'&&h.id===0,dcandy=d.id==='doghouse'&&h.id===1;
+  const x=searchNumber(h.x,33,0,98),y=searchNumber(h.y,28,0,98),w=searchNumber(h.w,Math.min(34,100-x),2,100-x),ht=searchNumber(h.h,Math.min(44,100-y),2,100-y),ox=searchNumber(h.openX,monster?0:x,monster?-150:0,monster?150:98),oy=searchNumber(h.openY,monster?0:y,monster?-150:0,monster?150:98);
   const num=(k,f,min,max)=>searchNumber(h[k],f,min,max),ref=k=>Array.isArray(h[k])?h[k].filter(v=>Number.isInteger(v)&&v>=0&&v<MAX_SEARCH_HOTSPOTS&&v!==h.id):[];
-  return {id:h.id,name:String(h.name||'搜索区域').slice(0,48),x,y,w,h:ht,candy:Math.round(num('candy',0,0,99)),type:['search','toggle','push','dragX','drag','pickup','dog'].includes(h.type)?h.type:'search',layer:num('layer',10,1,999),rotation:num('rotation',0,-180,180),openX:ox,openY:oy,openW:num('openW',Math.min(w,100-ox),2,100-ox),openH:num('openH',Math.min(ht,100-oy),2,100-oy),minX:num('minX',0,0,100-w),maxX:num('maxX',100-w,0,100-w),minY:num('minY',0,0,100-ht),maxY:num('maxY',100-ht,0,100-ht),requiresOpen:ref('requiresOpen'),blockedBy:ref('blockedBy'),...(h.type==='dog'?{fedX:num('fedX',x,0,98),fedY:num('fedY',y,0,98),fedW:num('fedW',w,2,100-num('fedX',x,0,98)),fedH:num('fedH',ht,2,100-num('fedY',y,0,98))}:{})};
+  return {id:h.id,name:String(h.name||'搜索区域').slice(0,48),x,y,w,h:ht,candy:Math.round(num('candy',0,0,99)),type:bowl?'dragX':['search','toggle','push','dragX','drag','pickup','dog'].includes(h.type)?h.type:'search',layer:num('layer',10,1,999),rotation:num('rotation',0,-180,180),openX:ox,openY:oy,openW:num('openW',monster?100:Math.min(w,100-ox),2,monster?300:100-ox),openH:num('openH',monster?100:Math.min(ht,100-oy),2,monster?300:100-oy),minX:bowl&&h.type==='push'?0:num('minX',0,0,100-w),maxX:bowl&&h.type==='push'?100-w:num('maxX',100-w,0,100-w),minY:num('minY',0,0,100-ht),maxY:num('maxY',100-ht,0,100-ht),requiresOpen:dcandy?[]:ref('requiresOpen'),blockedBy:dcandy?[0]:ref('blockedBy'),...(h.type==='dog'?{fedX:num('fedX',x,0,98),fedY:num('fedY',y,0,98),fedW:num('fedW',w,2,100-num('fedX',x,0,98)),fedH:num('fedH',ht,2,100-num('fedY',y,0,98))}:{})};
  });
  return {...d,layoutVersion:2,x,y,size:old?15:searchNumber(p.size,15,2,30),range:searchNumber(p.range,d.range,12,120),enabled:dogMigration?true:p.enabled!==false,...(d.id==='doghouse'?{dogStoryVersion:1}:{}),zoom:searchNumber(p.zoom,2.2,1,4),zoomMs:searchNumber(p.zoomMs,600,0,2000),fadeMs:searchNumber(p.fadeMs,300,0,1500),hotspots};});
  invalidateSearchMarkers();
@@ -104,7 +105,7 @@ function searchCamera(p,on){const [x,y]=project(p.x,p.y);const zoom=p.zoom??2.2;
 function searchRect(h,s){return {x:s.x??(s.opened?h.openX??h.x:h.x),y:s.y??(s.opened?h.openY??h.y:h.y),w:s.opened?h.openW??h.w:h.w,h:s.opened?h.openH??h.h:h.h}}
 function searchOverlap(a,b){return Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y))}
 function searchPresent(p,h,states){return (h.requiresOpen||[]).every(id=>states[p.id+':'+id]?.opened)&&!(h.type==='pickup'&&searchState(p,h,states).collected)}
-function searchVisible(p,h,states){if(!searchPresent(p,h,states))return false;const s=searchState(p,h,states);if(h.type==='pickup'){const r=searchRect(h,s);for(const id of h.blockedBy||[]){const b=p.hotspots.find(z=>z.id===id);if(b&&((b.requiresOpen||[]).every(i=>states[p.id+':'+i]?.opened))&&searchOverlap(r,searchRect(b,searchState(p,b,states)))>r.w*r.h*.1)return false}}return true}
+function searchVisible(p,h,states){if(!searchPresent(p,h,states))return false;const s=searchState(p,h,states);if(h.type==='pickup'){const r=searchRect(h,s);if(p.id==='doghouse'){const bowl=p.hotspots.find(z=>z.id===0);if(!bowl||Math.abs((searchState(p,bowl,states).x??bowl.x)-bowl.x)<3)return false;}for(const id of h.blockedBy||[]){const b=p.hotspots.find(z=>z.id===id);if(b&&((b.requiresOpen||[]).every(i=>states[p.id+':'+i]?.opened))&&searchOverlap(r,searchRect(b,searchState(p,b,states)))>r.w*r.h*.1)return false}}return true}
 async function openSearchDialog(p,preview=false){
  const dialog=$('searchDialog'),title=$('searchTitle'),stage=$('searchStage'),note=$('searchNote'),close=$('searchClose'),fade=$('searchFade');
  if(dialog.open||searchTransitionBusy)return;searchTransitionBusy=true;const wasRunning=running;running=false;keys.clear();const states=preview?{}:searchProgress;const isDog=p.id==='doghouse',story=preview?newDogStory():dogStory;
@@ -117,7 +118,7 @@ async function openSearchDialog(p,preview=false){
  // the candy immediately, without destroying the captured pointer or redrawing the scene.
  function refreshPickupAccess(){
    for(const h of p.hotspots){if(h.type!=='pickup')continue;const b=stage.querySelector('[data-hotspot="'+h.id+'"]');if(!b)continue;
-     const available=searchVisible(p,h,states);b.style.pointerEvents=available?'':'none';b.tabIndex=available?0:-1;b.setAttribute('aria-disabled',String(!available));
+     const available=searchVisible(p,h,states);b.style.pointerEvents=available?'':'none';b.tabIndex=available?0:-1;b.setAttribute('aria-disabled',String(!available));if(isDog)b.style.visibility=available?'visible':'hidden';
    }
  }
  function render(message=''){
@@ -127,13 +128,13 @@ async function openSearchDialog(p,preview=false){
    if(demo){let l=document.createElement('span');l.className='search-temp';l.textContent='交互白模 · 待正式美术';stage.append(l)}
    for(const h of p.hotspots){if(!searchPresent(p,h,states))continue;
      if(isDog&&h.type==='dog'){const d=document.createElement('div');d.className='dog-figure';const state=story.status==='fed'?'fed':(['hungry','dead'].includes(story.status)?'monster':'sleep');const img=searchImage(searchAssetId(p,state==='fed'?3:h.id,state==='monster'?'open':'closed'));
-       const dr=state==='monster'?{x:h.openX??h.x,y:h.openY??h.y,w:h.openW??h.w,h:h.openH??h.h}:state==='fed'?{x:h.fedX??h.x,y:h.fedY??h.y,w:h.fedW??h.w,h:h.fedH??h.h}:h;d.style.cssText='left:'+dr.x+'%;top:'+dr.y+'%;width:'+dr.w+'%;height:'+dr.h+'%;z-index:'+h.layer+';transform:rotate('+(h.rotation??0)+'deg)';
+       const dr=state==='monster'?{x:h.openX??h.x,y:h.openY??h.y,w:h.openW??h.w,h:h.openH??h.h}:state==='fed'?{x:h.fedX??h.x,y:h.fedY??h.y,w:h.fedW??h.w,h:h.fedH??h.h}:h;d.style.cssText='left:'+dr.x+'%;top:'+dr.y+'%;width:'+dr.w+'%;height:'+dr.h+'%;z-index:'+(state==='monster'?1000:h.layer)+';transform:rotate('+(h.rotation??0)+'deg)';
        d.dataset.dogState=state;if(img){const im=document.createElement('img');im.src=img;im.alt=state==='sleep'?'熟睡的狗':state==='monster'?'异常的狗':'红眼的狗';d.append(im)}else{d.classList.add('dog-placeholder');d.textContent=state==='sleep'?'狗狗 · 熟睡':state==='monster'?'狗狗 · 怪物形态':'狗狗 · 恢复外形 / 红眼'}stage.append(d);continue}
      const state=searchState(p,h,states),type=h.type||'search',r=searchRect(h,state),b=document.createElement('button');
      b.className='search-hotspot'+(demo?' search-hotspot-demo':'')+' item-'+type+(state.opened?' is-open':'');
      b.dataset.hotspot=h.id;b.style.cssText='left:'+r.x+'%;top:'+r.y+'%;width:'+r.w+'%;height:'+r.h+'%;z-index:'+(h.layer??10)+';transform:rotate('+(h.rotation??0)+'deg)';
      if(type==='pickup'){const blockers=(h.blockedBy||[]).map(id=>p.hotspots.find(z=>z.id===id)).filter(Boolean);if(blockers.length)b.style.zIndex=Math.min(h.layer??10,...blockers.map(z=>(z.layer??10)-1))}
-     const art=searchImage(searchAssetId(p,h.id,state.opened?'open':'closed'))||(isDog&&type==='pickup'?searchImage('search_wardrobe_10_closed'):null)||((type==='drag'||type==='dragX'||type==='pickup'||type==='push')?searchImage(searchAssetId(p,h.id,'closed')):null);
+     const art=(isDog&&h.id===0?(searchImage(searchAssetId(p,0,'closed'))||searchImage(searchAssetId(p,0,'open'))):null)||searchImage(searchAssetId(p,h.id,state.opened?'open':'closed'))||(isDog&&type==='pickup'?searchImage('search_wardrobe_10_closed'):null)||((type==='drag'||type==='dragX'||type==='pickup'||type==='push')?searchImage(searchAssetId(p,h.id,'closed')):null);
      if(art){const img=document.createElement('img');img.src=art;img.alt='';img.draggable=false;b.append(img);b.classList.add('has-art')}
      const lab=document.createElement('span');lab.className='search-hotspot-text';lab.textContent=type==='pickup'?(art?'':'🍬'):type==='search'?(state.collected?'已拾取':state.opened?(h.candy?'🍬 拾取 '+h.candy:'空的'):(!art&&demo?h.name:'')):(!art&&(demo||isDog)?h.name+(state.opened?'（开）':''):'');b.append(lab);b.setAttribute('aria-label',h.name);
      // Open one-way foreground sprites are purely visual: their transparent rectangular
@@ -143,7 +144,7 @@ async function openSearchDialog(p,preview=false){
        b.style.touchAction='none';let drag=null;
        b.onpointerdown=e=>{if(e.button!==0)return;const sr=stage.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:r.x,sy:r.y,w:sr.width,h:sr.height};b.setPointerCapture(e.pointerId);b.classList.add('dragging');e.preventDefault()};
        b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const minX=Math.min(h.minX??0,h.maxX??100-h.w),maxX=Math.max(h.minX??0,h.maxX??100-h.w),minY=Math.min(h.minY??0,h.maxY??100-h.h),maxY=Math.max(h.minY??0,h.maxY??100-h.h);state.x=searchNumber(drag.sx+(e.clientX-drag.x)*100/drag.w,drag.sx,Math.max(0,minX),Math.min(100-h.w,maxX));state.y=type==='dragX'?drag.sy:searchNumber(drag.sy+(e.clientY-drag.y)*100/drag.h,drag.sy,Math.max(0,minY),Math.min(100-h.h,maxY));b.style.left=state.x+'%';b.style.top=state.y+'%';refreshPickupAccess()};
-       const end=e=>{if(!drag||drag.id!==e.pointerId)return;drag=null;render()};b.onpointerup=end;b.onpointercancel=end;b.onlostpointercapture=end;
+       const end=e=>{if(!drag||drag.id!==e.pointerId)return;const tap=e.type==='pointerup'&&Math.abs(e.clientX-drag.x)<4&&Math.abs(e.clientY-drag.y)<4;drag=null;if(isDog&&h.id===0&&tap&&Math.abs((state.x??h.x)-h.x)<3){let candy=p.hotspots.find(z=>z.id===1),left=Math.max(0,h.minX??0),right=Math.min(100-h.w,h.maxX??100-h.w);state.x=candy&&left+h.w<=candy.x?left:right;state.y=h.y}render()};b.onpointerup=end;b.onpointercancel=end;b.onlostpointercapture=end;
      }else if(type==='toggle'||type==='push'){b.onclick=()=>{if(type==='push'&&state.opened)return;state.opened=!state.opened;render()}}
      else if(type==='pickup'){b.onclick=()=>{if(searchVisible(p,h,states))reward(h,state)}}
      else{b.disabled=state.collected||(state.opened&&h.candy===0);b.onclick=()=>{if(!state.opened){state.opened=true;render(h.candy?'找到了糖果！':'');if(!preview)invalidateSearchMarkers()}else if(h.candy>0)reward(h,state)}}

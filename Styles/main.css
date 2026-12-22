@@ -58,3 +58,13 @@
 .dialogue-asset-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #ffffff15}
 .dialogue-asset-row img{width:auto;max-width:140px!important;max-height:80px!important;object-fit:contain}
 #fileView textarea{background:#1b2023;border:1px solid #4e5a60;color:#e5e6e7;padding:8px;resize:vertical;width:100%;border-radius:4px}
+
+/* Only the panel's art and background become translucent, never the readable labels. */
+.story-dialogue:not(.story-result){left:clamp(0px,var(--dialogue-centerX,50%),100%);max-height:var(--dialogue-maxHeight,90%)}
+.story-panel{position:relative;isolation:isolate;background:none;border:0;box-shadow:none;overflow:hidden;padding:var(--dialogue-padding,20px);border-radius:var(--dialogue-radius,4px)}
+.story-panel::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border:var(--dialogue-panelBorderWidth,1px) solid var(--dialogue-border);border-radius:inherit;background-color:var(--dialogue-panel);background-image:var(--dialogue-panel-image,none);background-size:100% 100%;background-repeat:no-repeat;opacity:var(--dialogue-opacity,.94)}
+.story-actions button{padding:clamp(4px,calc(var(--dialogue-buttonHeight,42px)*.15),10px) 10px}
+.dog-figure[data-dog-state="monster"] img{object-fit:cover}
+.dog-whitebox .item-dragX{background:#56463a;border:2px solid #a89071;border-radius:50%}
+.dialogue-editor-preview{aspect-ratio:16/10;background-size:100% 100%;background-position:center}
+.dialogue-preview-monster{position:absolute;object-fit:cover;max-width:none!important;max-height:none!important;pointer-events:none}
