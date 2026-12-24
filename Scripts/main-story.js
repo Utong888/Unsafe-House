@@ -137,6 +137,26 @@ function updateMainStoryFrame(now){
  if(id)paintStoryBubble(id,mainStory.active?.cfg||(id==='knock'?visitorCall():mainStoryConfig.bubbles[id]));else $('storyBubble').hidden=true;
  const k=$('storyKnife');k.hidden=!showKnife;if(showKnife){const cfg=mainStoryConfig.knife;placeStoryElement(k,project(cfg.x,cfg.y));k.style.width=cfg.size+'px';k.style.height=cfg.size+'px';const img=k.querySelector('img');const art=overrides.search_story_knife;if(art){if(img.getAttribute('src')!==art)img.src=art;img.hidden=false}else img.hidden=true}
 }
+// Close the front door under the dialogue fade; leave every other opening untouched.
+function closeVisitorFrontDoor(){
+ const door=openings.find(o=>o.id==='frontDoor');if(!door?.open)return;
+ const [a,b,w,h]=openingCollider(door),px=player.x,py=player.y;
+ const dx=px-Math.max(a,Math.min(a+w,px)),dy=py-Math.max(b,Math.min(b+h,py));
+ const overlaps=dx*dx+dy*dy<R*R;
+ door.open=false;refreshObstacles();
+ // If the player opened the dialogue while standing in the aperture, move just clear
+ // of the now-solid door, preferring the side they were already standing on.
+ if(overlaps&&blocked(px,py)){
+  const vertical=door.segment[0]===door.segment[2],center=vertical?a+w/2:b+h/2;
+  const normal=vertical?px:py,side=normal<=center?-1:1,clear=(vertical?w:h)/2+R+1;
+  const candidates=[];
+  for(const sign of [side,-side])for(let extra=0;extra<=24;extra+=4)for(const offset of [0,-4,4,-8,8,-12,12,-16,16]){
+   const n=center+sign*(clear+extra);candidates.push(vertical?[n,py+offset]:[px+offset,n]);
+  }
+  const free=candidates.find(([x,y])=>!blocked(x,y));if(free){[player.x,player.y]=free;}
+ }
+ staticKey=groundKey='';forceGameDraw=true;
+}
 function storyInteract(){
  if(!mainStory.started)return false;
  if(mainStory.phase==='knocking'){const door=openings.find(o=>o.id==='frontDoor');if(door&&openingDistance(door)<=door.config.range){if(!door.open){door.open=true;refreshObstacles();staticKey=groundKey='';forceGameDraw=true}openVisitorDialog(mainStory.round);return true}}
@@ -168,7 +188,7 @@ async function openVisitorDialog(round=0,preview=false){
  function choose(action){if(phase!=='choice'||locked||closed)return;if(action==='play'){phase='game';render();return}if(action==='give'&&!preview){if(candyCount<=0)return;candyCount--;updateCandyCount()}chosen=action;result=visitorRule(round,action);rewardAvailable=preview?round===6&&action==='give':recordVisitorChoice(round,action);phase=action;page=0;const target=v[action+'Appearance'];if(target)appearance=target;
   render()}
 
- async function finish(restart=false){if(closed)return;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);d.close();d.classList.remove('search-black');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
+ async function finish(restart=false){if(closed)return;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);if(!preview)closeVisitorFrontDoor();d.close();d.classList.remove('search-black');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
   if(!preview&&restart){const mode=mainStory.mode,wasContinuous=mainStory.continuous;if(mode==='visitor'&&typeof setModuleTest==='function'){setDev(true);setModuleTest('visitor',testDogState,null,round,wasContinuous,testPriorGood)}else{resetSearchProgress();player={...MAP.spawn};resetOpenings();beginMainStory('game')}return}
   if(!preview){leaveVisitor();queueVisitorThoughts(round,chosen||phase);if(round===0&&!mainStory.firstDeparture){mainStory.firstDeparture=true;mainStory.phase='knife';queueStoryBubble('knife');$('hint').textContent='第一位访客已离开。前往厨房寻找小刀。'}else scheduleNextVisitor(round);updateMainStoryHUD()}updateSearchPrompt()
  }
