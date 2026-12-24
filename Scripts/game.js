@@ -32,14 +32,20 @@ withLayer(labelLayer,()=>{for(const [n,x,y,w,h] of MAP.rooms){let p=n==='后院'
 
 ctx.textAlign='left';ctx.fillStyle='#c6d1d2';ctx.font='12px system-ui';ctx.fillText(whitebox?'白模 / 可交互门窗':'',24,28);});}
 function drawPlayer(p=player){let [x,y]=project(p.x,p.y);ctx.fillStyle='#26323855';ctx.beginPath();ctx.ellipse(x,y,12,6,0,0,7);ctx.fill();ctx.fillStyle='#558ca7';ctx.strokeStyle='#173d54';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y-(flat?0:12),10,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#e8e6d9';ctx.beginPath();ctx.arc(x,y-(flat?0:24),7,0,7);ctx.fill();txt('玩家',p.x,p.y+19,'#153b4e',11)}
+function drawVisitor(a=visibleVisitor()){
+ if(!a)return;const [x,y]=project(a.x,a.y),b=visitorBounce(a),color=mainStoryConfig.visitors[a.round].overheadColor;
+ ctx.fillStyle='#26323855';ctx.beginPath();ctx.ellipse(x,y,10,5,0,0,7);ctx.fill();
+ ctx.fillStyle=color;ctx.strokeStyle='#392c24';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y-(flat?0:11)-b,9,0,7);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#e8d9c4';ctx.beginPath();ctx.arc(x,y-(flat?0:22)-b,6.5,0,7);ctx.fill();
+}
 function draw(force=true){const start=performance.now();const ids=materialKeys;const key=JSON.stringify([flat,whitebox,ids.map(id=>materialConfig(id))]);const images=ids.map(id=>materials[id]);
 if(key!==groundKey||images.some((im,i)=>im!==groundImages[i])){rebuildGround();groundKey=key;groundImages=images;groundDirty=true;}
 const sk=JSON.stringify([flat,whitebox,MAP.walls,openings.map(o=>[o.open,o.config]),MAP.objects,objectSettings]);const si=["fence_horizontal","fence_vertical",...furnitureIds,...openings.flatMap(o=>[openingAssetId(o,"closed"),openingAssetId(o,"open")])].map(id=>materials[id]);
 if(sk!==staticKey||si.length!==staticImages.length||si.some((im,i)=>im!==staticImages[i])){staticKey=sk;staticImages=si;rebuildStatic();groundDirty=true;}
 let band=0;while(band<staticEntries.length&&staticEntries[band].y<=player.y+R)band++;
 if(band!==depthBand||groundDirty){withLayer(backLayer,()=>{ctx.drawImage(groundCache,0,0);for(let i=0;i<band;i++)staticEntries[i].draw()});withLayer(frontLayer,()=>{for(let i=band;i<staticEntries.length;i++)staticEntries[i].draw()});depthBand=band;groundDirty=false;force=true;perfRebuilds++;}
-const frameKey=JSON.stringify([player.x,player.y,debug,flat,whitebox,lightingPreview,lightRevision,searchRevision]);if(!force&&!forceGameDraw&&frameKey===lastFrameKey)return;
-lastFrameKey=frameKey;forceGameDraw=false;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(backLayer,0,0);drawPlayer();ctx.drawImage(frontLayer,0,0);ctx.drawImage(buildLightTexture(),0,0);ctx.drawImage(renderSearchMarkers(),0,0);ctx.drawImage(labelLayer,0,0);
+const frameKey=JSON.stringify([player.x,player.y,debug,flat,whitebox,lightingPreview,lightRevision,searchRevision,visitorFrameKey()]);if(!force&&!forceGameDraw&&frameKey===lastFrameKey)return;
+lastFrameKey=frameKey;forceGameDraw=false;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(backLayer,0,0);drawPlayer();ctx.drawImage(frontLayer,0,0);drawVisitor();ctx.drawImage(buildLightTexture(),0,0);ctx.drawImage(renderSearchMarkers(),0,0);ctx.drawImage(labelLayer,0,0);
 if(debug){for(const [x,y,w,h] of obstacles)rect(x,y,w,h,'#e85d5260');let p=project(player.x,player.y);ctx.strokeStyle='#39d2ed';ctx.beginPath();ctx.ellipse(...p,R,R*(flat?.98:.88),0,0,7);ctx.stroke()}
 
 const positionLabel=`坐标 ${Math.round(player.x)}, ${Math.round(player.y)}`;if($('pos').textContent!==positionLabel)$('pos').textContent=positionLabel;perfDraws++;perfSum+=performance.now()-start;}

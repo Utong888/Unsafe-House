@@ -2,7 +2,7 @@
 // but upload static layers once and composite the moving player on the GPU.
 (() => {
   const toggle = $('gpu');
-  let renderer, stage, actors, labels, ground, hero, heroMarker, collision;
+  let renderer, stage, actors, labels, ground, hero, heroMarker, collision, visitor, visitorColor;
   let entries = [], sprites = [], textures = [], sceneKey = '', viewKey = '', lastDraw = '', band = -1;
   let failed = false;
   const W = canvas.width, H = canvas.height;
@@ -79,7 +79,7 @@
     for(const s of sprites) actors.addChild(s);
     // Draw character once using the original art and relative screen anchor.
     const p={x:anchor[0],y:anchor[1]}, a=project(p.x,p.y);
-    hero=cropSprite(()=>drawPlayer(p));hero.originX=hero.x-a[0];hero.originY=hero.y-a[1];actors.addChild(hero);
+    hero=cropSprite(()=>drawPlayer(p));hero.originX=hero.x-a[0];hero.originY=hero.y-a[1];actors.addChild(hero);visitor=new PIXI.Graphics();visitorColor=null;actors.addChild(visitor);
     collision=cropSprite(()=>{for(const [x,y,w,h] of obstacles)rect(x,y,w,h,'#e85d5260')});
     heroMarker=cropSprite(()=>{ctx.strokeStyle='#39d2ed';ctx.beginPath();ctx.ellipse(...a,R,R*(flat?.98:.88),0,0,7);ctx.stroke()});
     heroMarker.originX=heroMarker.x-a[0];heroMarker.originY=heroMarker.y-a[1];
@@ -105,7 +105,12 @@
       let nextBand=0;
       while(nextBand<entries.length&&entries[nextBand].y<=player.y+R)nextBand++;
       if(nextBand!==band){actors.setChildIndex(hero,nextBand);band=nextBand}
-      const key=player.x+'/'+player.y+'/'+debug+'/'+mode;
+      const a=visibleVisitor();visitor.visible=!!a;
+      if(a){const c=mainStoryConfig.visitors[a.round].overheadColor,b=visitorBounce(a),v=project(a.x,a.y);
+        if(visitorColor!==c+'/'+flat+'/'+b){visitor.clear();visitor.beginFill(0x263238,.33).drawEllipse(0,0,10,5).endFill();visitor.lineStyle(2,0x392c24).beginFill(parseInt(c.slice(1),16)).drawCircle(0,-(flat?0:11)-b,9).endFill();visitor.lineStyle(0).beginFill(0xe8d9c4).drawCircle(0,-(flat?0:22)-b,6.5).endFill();visitorColor=c+'/'+flat+'/'+b;}
+        visitor.position.set(...v);
+      }
+      const key=player.x+'/'+player.y+'/'+debug+'/'+mode+'/'+visitorFrameKey();
       if(key!==lastDraw||forceGameDraw){
         const p=project(player.x,player.y);
         hero.position.set(p[0]+hero.originX,p[1]+hero.originY);

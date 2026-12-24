@@ -24,7 +24,7 @@ function setModuleTest(mode,dog='fed',pointId=null,round=0,continuous=false,prio
  if(mode==='safety')enterDogSafety();beginMainStory(pointId?'dog':mode,round,continuous);if(mode==='visitor'&&priorGood){for(let i=0;i<round;i++)recordVisitorChoice(i,visitorIsMonster(i)?'stab':i===5?'play':'give');const used=VISITOR_HUMANS.filter(i=>i<round).length;candyCount=Math.max(0,candyCount-used);updateCandyCount()}
  setDev(false);window.updateModuleTestStatus();forceGameDraw=true;
  if(mode==='dog'||pointId){const p=searchPoints.find(x=>x.id===(pointId||'doghouse'));if(p){player={x:p.x,y:p.y};openSearchDialog(p)}}
- if(mode==='visitor')$('hint').textContent='模块2 · 从指定访客敲门开始；第一轮离开后可测试小刀。';
+ if(mode==='visitor')$('hint').textContent='模块2 · 从指定访客沿步道走来开始；第一轮离开后可测试小刀。';
  else if(mode==='safety')$('hint').textContent='模块3预置：23:00 安全检查，可测试夜间狗窝补救。';
  else if(mode==='game')$('hint').textContent='正常游戏 · 从初始状态开始。';
  else $('hint').textContent='模块1 · 从初始糖果搜寻状态开始。';
