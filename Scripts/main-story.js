@@ -28,7 +28,12 @@ function visitorIntroDraft(i){return [
  [{speaker:'访客',text:'不给糖就捣蛋！',appearance:1}]
  ][i]}
 function visitorGiveDraft(i){if(i===1)return [{speaker:'访客',text:'谢谢！我爸爸说，昨天警察的胸章都换成黄色了。',appearance:2}];if(i===3)return [{speaker:'访客',text:'谢谢！镇上通知我们，晚上十点前必须回家。',appearance:2}];if(i===5)return [{speaker:'访客',text:'哈哈，我只是开玩笑。谢谢你的糖！',appearance:2}];if(!visitorIsMonster(i))return [{speaker:'访客',text:'谢谢！万圣节快乐！',appearance:2}];return []}
-function visitorDefault(i){return {enabled:true,time:VISITOR_TIME_DRAFT[i],gap:5,doorText:VISITOR_CALL_DRAFT[i],walkSeconds:2.2,overheadColor:VISITOR_COLORS[i],appearanceLayout:Array.from({length:4},()=>({x:25,y:10,w:50,h:82})),choiceAppearance:0,giveAppearance:2,refuseAppearance:visitorIsMonster(i)?2:3,stabAppearance:visitorIsMonster(i)?3:4,stab:[],reward:i===6?[{speaker:'访客',text:'镇上给每户发了家庭报警器，记得看看邮箱。',appearance:0}]:[],playLabel:'玩游戏',stabLabel:'捅一刀',post:i===2?[{text:'刚才那是什么东西！',seconds:4,when:'stab'}]:[],name:i===0?'第一位访客':'第 '+(i+1)+' 位访客（待设计）',intro:visitorIntroDraft(i),give:visitorGiveDraft(i),refuse:visitorIsMonster(i)?[]:[{speaker:'访客',text:'好吧……再见。',appearance:3}],giveLabel:'给糖',refuseLabel:'不给糖'};}
+function visitorGameDraft(win){return win?[
+ {speaker:'孩童',text:'啊！居然输了！',appearance:2},{speaker:'玩家',text:'所以，你不打算吃掉我了？',appearance:0},{speaker:'孩童',text:'哈哈哈！当然不会啦！',appearance:0},{speaker:'孩童',text:'你该不会真的相信我是怪物吧？',appearance:0},{speaker:'玩家',text:'……算了，给你一颗糖吧。',appearance:0},{speaker:'孩童',text:'哇！谢谢你！万圣节快乐！',appearance:2}
+]:[
+ {speaker:'孩童',text:'耶！我赢啦！',appearance:2},{speaker:'孩童',text:'现在，我要吃掉你了！',appearance:0},{speaker:'玩家',text:'……',appearance:0},{speaker:'孩童',text:'噗哈哈哈！骗你的啦！',appearance:0},{speaker:'孩童',text:'不过作为获胜的奖励，可以给我一颗糖吗？',appearance:0},{speaker:'玩家',text:'……拿去吧。',appearance:0},{speaker:'孩童',text:'嘿嘿！谢谢你！',appearance:2}
+]}
+function visitorDefault(i){return {enabled:true,time:VISITOR_TIME_DRAFT[i],gap:5,doorText:VISITOR_CALL_DRAFT[i],walkSeconds:2.2,overheadColor:VISITOR_COLORS[i],appearanceLayout:Array.from({length:4},()=>({x:25,y:10,w:50,h:82})),choiceAppearance:0,giveAppearance:2,refuseAppearance:visitorIsMonster(i)?2:3,stabAppearance:visitorIsMonster(i)?3:4,stab:[],reward:i===6?[{speaker:'访客',text:'镇上给每户发了家庭报警器，记得看看邮箱。',appearance:0}]:[],playLabel:'玩游戏',stabLabel:'捅一刀',post:i===2?[{text:'刚才那是什么东西！',seconds:4,when:'stab'}]:[],name:i===0?'第一位访客':'第 '+(i+1)+' 位访客（待设计）',intro:visitorIntroDraft(i),give:visitorGiveDraft(i),gameWin:i===5?visitorGameDraft(true):[],gameLose:i===5?visitorGameDraft(false):[],refuse:visitorIsMonster(i)?[]:[{speaker:'访客',text:'好吧……再见。',appearance:3}],giveLabel:'给糖',refuseLabel:'不给糖'};}
 for(const [id,title] of [['search_story_bubble','气泡背景'],['search_story_knife','小刀场景图'],...Array.from({length:8},(_,i)=>[['search_visitor_'+(i+1)+'_background','访客 '+(i+1)+' · 全屏近景'],...Array.from({length:4},(_,j)=>['search_visitor_'+(i+1)+'_actor_'+(j+1),'访客 '+(i+1)+' · 外貌 '+(j+1)])]).flat()]){materialDefs[id]=[title,'#6c5440'];materials[id]=null}
 function defaultMainStoryConfig(){return {skin:{...STORY_SKIN},bubbles:Object.fromEntries(Object.entries(STORY_BUBBLES).map(([id,b])=>[id,{text:b.text,seconds:b.seconds}])),knife:{x:608,y:465,range:38,size:28},visitors:Array.from({length:8},(_,i)=>visitorDefault(i))}}
 let mainStoryConfig=defaultMainStoryConfig();
@@ -46,23 +51,27 @@ function loadMainStory(raw){
   v.walkSeconds=num(r.walkSeconds,v.walkSeconds,0.5,12);
   if(/^#[0-9a-f]{6}$/i.test(r.overheadColor||''))v.overheadColor=r.overheadColor;for(const k of ['choiceAppearance','giveAppearance','refuseAppearance','stabAppearance'])v[k]=Math.round(num(r[k],v[k],0,4));
   v.appearanceLayout=v.appearanceLayout.map((a,j)=>{const q=r.appearanceLayout?.[j];return {x:num(q?.x,a.x,-100,100),y:num(q?.y,a.y,-100,100),w:num(q?.w,a.w,1,250),h:num(q?.h,a.h,1,250)}});
-  if(Array.isArray(r.post))v.post=r.post.slice(0,20).map(q=>({text:typeof q?.text==='string'?q.text.slice(0,600):'',seconds:num(q?.seconds,4,1,20),when:['all','give','refuse','stab','play'].includes(q?.when)?q.when:'all'}));
+  if(Array.isArray(r.post))v.post=r.post.slice(0,20).map(q=>({text:typeof q?.text==='string'?q.text.slice(0,600):'',seconds:num(q?.seconds,4,1,20),when:['all','give','refuse','stab','play','win','lose'].includes(q?.when)?q.when:'all'}));
   for(const k of ['name','giveLabel','refuseLabel','stabLabel','playLabel'])if(typeof r[k]==='string'&&r[k].trim())v[k]=r[k].slice(0,100);
-  for(const k of ['intro','give','refuse','stab','reward'])if(Array.isArray(r[k]))v[k]=r[k].slice(0,40).map(a=>({speaker:typeof a?.speaker==='string'?a.speaker.slice(0,100):'',text:typeof a?.text==='string'?a.text.slice(0,1000):'',appearance:Math.round(num(a?.appearance,0,0,4))}));
+  for(const k of ['intro','give','refuse','stab','reward','gameWin','gameLose'])if(Array.isArray(r[k]))v[k]=r[k].slice(0,40).map(a=>({speaker:typeof a?.speaker==='string'?a.speaker.slice(0,100):'',text:typeof a?.text==='string'?a.text.slice(0,1000):'',appearance:Math.round(num(a?.appearance,0,0,4))}));
   if(!Object.hasOwn(r,'stabAppearance')){if(i===2&&Array.isArray(r.post)&&!r.post.length)v.post=[{text:'刚才那是什么东西！',seconds:4,when:'stab'}];if(i>0&&r.intro?.length===1&&r.intro[0].text==='（待填写对话）')v.intro=visitorIntroDraft(i);if(i>0&&Array.isArray(r.give)&&!r.give.length)v.give=visitorGiveDraft(i);if(i>0&&!visitorIsMonster(i)&&Array.isArray(r.refuse)&&!r.refuse.length)v.refuse=[{speaker:'访客',text:'好吧……再见。',appearance:3}];if(visitorIsMonster(i)&&r.refuseAppearance===3)v.refuseAppearance=2}
+  // Migrate an existing authored common game result to BOTH branches, never discard it.
+  if(i===5&&Array.isArray(r.give)&&JSON.stringify(r.give)!==JSON.stringify(visitorGiveDraft(5))){
+   for(const k of ['gameWin','gameLose'])if(!Array.isArray(r[k]))v[k]=v.give.map(line=>({...line}));
+  }
   return v});mainStoryConfig=cfg;
 }
 function newMainStory(){return {mode:'game',phase:'search',started:false,round:0,continuous:false,visitorChoices:{},clues:{badge:false,curfew:false,alarm:false},ending:null,waitRemaining:0,hasKnife:false,firstDeparture:false,queued:[],active:null,seen:new Set(),knockElapsed:0,last:0,visitorActor:null}}
 let mainStory=newMainStory();
 function resetMainStory(){mainStory=newMainStory();hideStoryOverlays();updateMainStoryHUD()}
-function beginMainStory(mode='game',round=0,continuous=false){
+function beginMainStory(mode='game',round=0,continuous=true){
  resetMainStory();mainStory.mode=mode;mainStory.started=true;mainStory.round=Math.max(0,Math.min(7,round));mainStory.continuous=!!continuous;
  if(mode==='visitor'){mainStory.hasKnife=round>0;mainStory.firstDeparture=round>0;startVisitorArrival(mainStory.round)}
  else if(mode==='safety'){mainStory.phase='safety';mainStory.hasKnife=true;updateMainStoryHUD()}
  else if(mode==='game'||mode==='search')queueStoryBubble('news');
 }
 function queueStoryBubble(id,done,cfg=null){if(mainStory.seen.has(id))return false;mainStory.seen.add(id);mainStory.queued.push({id,done,cfg});return true}
-function queueVisitorThoughts(round,action){const v=mainStoryConfig.visitors[round];v.post.forEach((q,i)=>{if(q.text.trim()&&(q.when==='all'||q.when===action))queueStoryBubble('visitor-post-'+round+'-'+i,null,{text:q.text,seconds:q.seconds,anchor:'player'})})}
+function queueVisitorThoughts(round,action,gameOutcome=null){const v=mainStoryConfig.visitors[round];v.post.forEach((q,i)=>{if(q.text.trim()&&(q.when==='all'||q.when===action||q.when===gameOutcome))queueStoryBubble('visitor-post-'+round+'-'+i,null,{text:q.text,seconds:q.seconds,anchor:'player'})})}
 // The visitor uses the actual front-door centre and the existing horizontal path.
 function visitorRoute(){
  const door=openings.find(o=>o.id==='frontDoor'),seg=door?.segment||[768,212,768,260],path=MAP.rooms.find(r=>r[0]==='步道');
@@ -97,11 +106,12 @@ function advanceVisitorWait(dt){
  if(next>=8||single||(mainStory.mode==='game'&&!mainStoryConfig.visitors[next].enabled)){
   if(mainStory.visitorActor)return;
   if(next>=8&&!single){mainStory.phase='safety';enterDogSafety();$('hint').textContent='23:00 · 进入夜间安全检查（原型）。'+(mainStory.clues.alarm?' 已获得邮箱报警器线索。':'')}
-  else {mainStory.phase='ready';$('hint').textContent=next>=8?'第八轮单轮测试完成。':'本轮结束；下一轮尚未启用或当前为单轮测试。';}
+  else {mainStory.phase='ready';$('hint').textContent=single?'单轮测试已完成。如需接待下一位，请在模块2勾选连续测试后续轮次。':'第 '+(next+1)+' 位访客未启用，请到访客素材页启用对应轮次并保存。';}
   updateMainStoryHUD();return;
  }
  mainStory.waitRemaining=Math.max(0,mainStory.waitRemaining-dt);
  if(mainStory.waitRemaining<=0&&!mainStory.visitorActor)startVisitorArrival(next);
+ else if(mainStory.mode==='visitor'){const msg=mainStory.waitRemaining>0?'下一位访客将在 '+Math.ceil(mainStory.waitRemaining/1000)+' 秒后出发（测试提示）':'等待上一位访客走出步道……';if($('hint').textContent!==msg)$('hint').textContent=msg;}
 }
 function visitorAsset(round,appearance){return 'search_visitor_'+(round+1)+'_actor_'+appearance}
 function visitorBackground(round){for(let i=round;i>=0;i--){const url=overrides['search_visitor_'+(i+1)+'_background'];if(url)return url}return null}
@@ -116,7 +126,7 @@ function onStorySearchReturn(p){
 }
 function storyOverlay(){let root=document.getElementById('storyOverlay');if(root)return root;root=document.createElement('div');root.id='storyOverlay';root.innerHTML='<div id="storyBubble" role="status" aria-live="polite" hidden></div><div id="storyKnife" hidden><img alt=""><span>✦</span></div>';$('game').append(root);return root}
 function hideStoryOverlays(){const root=document.getElementById('storyOverlay');if(root)root.hidden=true}
-function updateMainStoryHUD(){const el=document.getElementById('knifeHUD');if(el){el.hidden=!mainStory.hasKnife;el.textContent=mainStory.hasKnife?'小刀 ✓':''}const phase=document.getElementById('mainPhase');if(phase){const v=mainStoryConfig.visitors[mainStory.round];const stage=({arriving:'访客正在走来',knocking:'访客到访',visiting:'访客对话',knife:'寻找小刀',waiting:'等待访客',ended:'本局结束',ready:mainStory.round===7?'八轮完成':'本轮结束','search-complete':'搜寻完成'})[mainStory.phase];phase.textContent=mainStory.phase==='safety'?'23:00 · 安全检查':stage?(mainStory.phase==='search-complete'?stage:v.time+' · 第 '+(mainStory.round+1)+'/8 轮 · '+stage):'';const dogHUD=document.getElementById('dogPhase');if(dogHUD)dogHUD.hidden=mainStory.phase==='safety'||!!stage&&mainStory.phase!=='search-complete'}}
+function updateMainStoryHUD(){const el=document.getElementById('knifeHUD');if(el){el.hidden=!mainStory.hasKnife;el.textContent=mainStory.hasKnife?'小刀 ✓':''}const phase=document.getElementById('mainPhase');if(phase){const v=mainStoryConfig.visitors[mainStory.round];const stage=({arriving:'访客正在走来',knocking:'访客到访',visiting:'访客对话',knife:'寻找小刀',waiting:'等待访客',ended:'本局结束',ready:mainStory.mode==='visitor'&&!mainStory.continuous?'单轮测试完成':'下一轮未启用','search-complete':'搜寻完成'})[mainStory.phase];phase.textContent=mainStory.phase==='safety'?'23:00 · 安全检查':stage?(mainStory.phase==='search-complete'?stage:v.time+' · 第 '+(mainStory.round+1)+'/8 轮 · '+stage):'';const dogHUD=document.getElementById('dogPhase');if(dogHUD)dogHUD.hidden=mainStory.phase==='safety'||!!stage&&mainStory.phase!=='search-complete'}}
 function anchorStory(kind){if(kind==='visitor'){const a=mainStory.visitorActor;if(a)return project(a.x,a.y,flat?0:31+visitorBounce(a));kind='door'}if(kind==='player')return project(player.x,player.y,flat?0:32);if(kind==='tv'){const o=MAP.objects[1];return project(o[1]+o[3]/2,o[2],flat?0:o[5])}if(kind==='door'){const o=openings.find(x=>x.id==='frontDoor');return project((o.segment[0]+o.segment[2])/2,(o.segment[1]+o.segment[3])/2,flat?0:26)}return [0,0]}
 function placeStoryElement(el,coord,offset=0){const view=window.gpuActive?document.getElementById('gpuMap'):canvas,vr=(view||canvas).getBoundingClientRect(),gr=$('game').getBoundingClientRect();const x=vr.left-gr.left+coord[0]*vr.width/1120,y=vr.top-gr.top+(coord[1]-offset)*vr.height/720;el.style.left=x+'px';el.style.top=y+'px'}
 function paintStoryBubble(id,cfg=mainStoryConfig.bubbles[id]){const b=$('storyBubble'),s=mainStoryConfig.skin,kind=cfg?.anchor||STORY_BUBBLES[id]?.anchor||'player'; if(!cfg?.text.trim()){b.hidden=true;return}b.hidden=false;b.dataset.kind=kind; if(b.textContent!==cfg.text)b.textContent=cfg.text;
@@ -166,10 +176,10 @@ function storyInteract(){
 function mainStoryPrompt(){if(mainStory.phase==='knocking'){const o=openings.find(o=>o.id==='frontDoor');if(o&&openingDistance(o)<=o.config.range)return 'E · 开门接待访客'}if(mainStory.phase==='knife'){const k=mainStoryConfig.knife;if(Math.hypot(player.x-k.x,player.y-k.y)<=k.range)return 'E · 拿起小刀'}return ''}
 async function openVisitorDialog(round=0,preview=false){
  const d=$('searchDialog'),stage=$('searchStage'),close=$('searchClose');if(d.open||searchTransitionBusy)return;
- searchTransitionBusy=true;const wasRunning=running;running=false;keys.clear();hideStoryOverlays();if(!preview)mainStory.phase='visiting';updateMainStoryHUD();const v=mainStoryConfig.visitors[round];let page=0,phase='intro',locked=false,closed=false,appearance=1,renderedAppearance=0,chosen=null,result=null,rewardAvailable=false,rewardPlayed=false;
+ searchTransitionBusy=true;const wasRunning=running;running=false;keys.clear();hideStoryOverlays();if(!preview)mainStory.phase='visiting';updateMainStoryHUD();const v=mainStoryConfig.visitors[round];let page=0,phase='intro',locked=false,closed=false,appearance=1,renderedAppearance=0,chosen=null,gameOutcome=null,result=null,rewardAvailable=false,rewardPlayed=false;
  $('searchTitle').textContent=(preview?'预览 · ':'')+v.time+' · '+v.name;$('searchNote').textContent='';close.hidden=true;close.disabled=true;close.style.display='none';stage.inert=false;
- function render(){const seq=(['give','refuse','stab'].includes(phase)&&!v[phase].length)?[{speaker:'',text:'（结果演出待填写）',appearance:0}]:(v[phase]||[]);if(phase==='intro'&&page>=seq.length){phase='choice';page=0;if(v.choiceAppearance)appearance=v.choiceAppearance;render();return}
-  if(['give','refuse','stab','reward'].includes(phase)&&page>=seq.length){
+ function render(){const seq=(['give','refuse','stab','gameWin','gameLose'].includes(phase)&&!v[phase].length)?[{speaker:'',text:'（结果演出待填写）',appearance:0}]:(v[phase]||[]);if(phase==='intro'&&page>=seq.length){phase='choice';page=0;if(v.choiceAppearance)appearance=v.choiceAppearance;render();return}
+  if(['give','refuse','stab','reward','gameWin','gameLose'].includes(phase)&&page>=seq.length){
    if(phase!=='reward'&&rewardAvailable&&!rewardPlayed){rewardPlayed=true;phase='reward';page=0;render();return}
    if(result&&result!=='safe'){phase='ending';render();return}finish();return}
   if(!['choice','game','ending'].includes(phase)&&seq[page]?.appearance)appearance=seq[page].appearance;
@@ -180,17 +190,17 @@ async function openVisitorDialog(round=0,preview=false){
   renderedAppearance=appearance;
   $('searchCandy').textContent='糖果 '+candyCount+(mainStory.hasKnife?' · 小刀 ✓':'');
   if(phase==='ending'){if(!preview){mainStory.phase='ended';mainStory.ending=result;updateMainStoryHUD()}renderStoryDialogue(stage,'visitor.ending',{restart:()=>finish(true)},{result:true,preview,content:{title:result==='dead'?'死亡结局':'游戏结束',body:result==='dead'?'你遭遇了怪物。':'你伤害了真正的孩童，被警察抓走。',choices:{restart:preview?'结束预览':'重新开始本局'}}});return}
-  if(phase==='game'){renderStoryDialogue(stage,'visitor.game',{win:()=>completeGame(),lose:()=>completeGame()},{content:{title:'小游戏 · 开发占位',body:'正式小游戏待设计。两个测试结果均安全，结束后自动给糖。',choices:{win:'测试：获胜',lose:'测试：失败'}}});return}
+  if(phase==='game'){renderStoryDialogue(stage,'visitor.game',{win:()=>completeGame('win'),lose:()=>completeGame('lose')},{content:{title:'小游戏 · 开发占位',body:'正式小游戏待设计。两个测试结果均安全，结束后自动给糖。',choices:{win:'测试：获胜',lose:'测试：失败'}}});return}
   if(phase==='choice'){const choices=round===5?{play:v.playLabel}:{give:v.giveLabel,refuse:v.refuseLabel};if(round>0&&(preview||mainStory.hasKnife))choices.stab=v.stabLabel;const handlers=Object.fromEntries(Object.keys(choices).map(k=>[k,()=>choose(k)]));renderStoryDialogue(stage,'visitor.choice',handlers,{content:{title:'',body:'',choices}});const give=stage.querySelector('[data-choice=give]');if(give&&!preview&&candyCount<=0)give.disabled=true;return}
   const line=seq[page];renderStoryDialogue(stage,'visitor.line',{}, {content:{title:line.speaker,body:line.text,choices:{}},advance:()=>{if(locked||closed)return;page++;render()}})
  }
- function completeGame(){if(phase!=='game')return;if(!preview&&candyCount>0){candyCount--;updateCandyCount()}chosen='play';result='safe';if(!preview)recordVisitorChoice(round,'play');phase='give';page=0;appearance=v.giveAppearance||appearance;render()}
+ function completeGame(outcome){if(phase!=='game'||!['win','lose'].includes(outcome))return;gameOutcome=outcome;if(!preview&&candyCount>0){candyCount--;updateCandyCount()}chosen='play';result='safe';if(!preview)recordVisitorChoice(round,'play');phase=outcome==='win'?'gameWin':'gameLose';page=0;appearance=v.giveAppearance||appearance;render()}
  function choose(action){if(phase!=='choice'||locked||closed)return;if(action==='play'){phase='game';render();return}if(action==='give'&&!preview){if(candyCount<=0)return;candyCount--;updateCandyCount()}chosen=action;result=visitorRule(round,action);rewardAvailable=preview?round===6&&action==='give':recordVisitorChoice(round,action);phase=action;page=0;const target=v[action+'Appearance'];if(target)appearance=target;
   render()}
 
  async function finish(restart=false){if(closed)return;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);if(!preview)closeVisitorFrontDoor();d.close();d.classList.remove('search-black');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
   if(!preview&&restart){const mode=mainStory.mode,wasContinuous=mainStory.continuous;if(mode==='visitor'&&typeof setModuleTest==='function'){setDev(true);setModuleTest('visitor',testDogState,null,round,wasContinuous,testPriorGood)}else{resetSearchProgress();player={...MAP.spawn};resetOpenings();beginMainStory('game')}return}
-  if(!preview){leaveVisitor();queueVisitorThoughts(round,chosen||phase);if(round===0&&!mainStory.firstDeparture){mainStory.firstDeparture=true;mainStory.phase='knife';queueStoryBubble('knife');$('hint').textContent='第一位访客已离开。前往厨房寻找小刀。'}else scheduleNextVisitor(round);updateMainStoryHUD()}updateSearchPrompt()
+  if(!preview){leaveVisitor();queueVisitorThoughts(round,chosen||phase,gameOutcome);if(round===0&&!mainStory.firstDeparture){mainStory.firstDeparture=true;mainStory.phase='knife';queueStoryBubble('knife');$('hint').textContent='第一位访客已离开。前往厨房寻找小刀。'}else scheduleNextVisitor(round);updateMainStoryHUD()}updateSearchPrompt()
  }
  close.onclick=()=>{};d.oncancel=e=>{e.preventDefault();if(preview)finish()};d.onclose=()=>{stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;searchTransitionBusy=false;hideStoryOverlays()};
  d.style.setProperty('--search-fade','250ms');d.classList.remove('dog-danger');d.classList.add('search-black');d.showModal();render();await searchWait(30);d.classList.remove('search-black');if(preview){close.hidden=false;close.disabled=false;close.style.display='';close.onclick=finish}

@@ -10,28 +10,28 @@ $('devBtn').onclick=()=>setDev(!dev);$('devBtn').disabled=true;restoreProject().
 function materialInspector(id,v){const s=materialSettings[id]??={...materialDefaults};let h=document.createElement('h3');h.textContent='Material Inspector / 材质属性';v.append(h);let info=document.createElement('p');info.textContent='平铺数以 256 世界单位为基准；数值越大，纹理越小。修改即时生效。';v.append(info);let prev=document.createElement('canvas');prev.width=512;prev.height=220;prev.style.maxWidth='100%';prev.style.height='auto';v.append(prev);let mapPreview=document.createElement('img');mapPreview.style.maxHeight='280px';mapPreview.alt='实际地图预览';v.append(mapPreview);function refresh(){const g=prev.getContext('2d');g.clearRect(0,0,512,220);paintMaterial(g,id,0,0,512,220);draw();mapPreview.src=canvas.toDataURL()}prev.addEventListener('refreshmaterial',refresh);let fields=document.createElement('div');fields.className='editor-fields';v.append(fields);for(const [label,k,step] of [['横向平铺','tileX',.25],['纵向平铺','tileY',.25],['水平偏移','offsetX',1],['垂直偏移','offsetY',1],['旋转 °','rotation',1],['亮度 %','brightness',1]]){let l=document.createElement('label');l.textContent=label;let i=document.createElement('input');i.type='number';[i.min,i.max]=materialLimits[k];i.step=step;i.value=s[k];i.oninput=()=>{if(i.value===''||!Number.isFinite(+i.value))return;s[k]=Math.max(+i.min,Math.min(+i.max,+i.value));refresh()};i.onchange=()=>i.value=s[k];l.append(i);fields.append(l)}let reset=document.createElement('button');reset.textContent='恢复默认材质参数';reset.onclick=()=>{materialSettings[id]={...materialDefaults};assetPanel(id)};v.append(reset);refresh()}
 
 // Test fixtures are runtime only: never written to sceneData/IndexedDB or archive.
-let testMode='game',testDogState='fed',testPointId=null,testRound=0,testContinuous=false,testPriorGood=false;
+let testMode='game',testDogState='fed',testPointId=null,testRound=0,testContinuous=true,testPriorGood=false;
 const moduleNames={game:'',search:'模块1 · 糖果搜寻',dog:'模块1 · 狗窝直达',visitor:'模块2 · 访客事件',safety:'模块3 · 夜间安全检查'};
 function seedTestCheckpoint(dog='fed'){
  for(const p of searchPoints){if(p.id==='doghouse')continue;for(const h of p.hotspots){if(h.candy>0&&(h.type==='pickup'||h.type==='search'||!h.type)){const s=searchState(p,h);s.collected=true;s.opened=true;candyCount+=h.candy}}}
  dogStory.collected=true;dogStory.status=dog;dogStory.token=dog==='deferred';const p=searchPoints.find(x=>x.id==='doghouse');const h=p?.hotspots.find(x=>x.type==='pickup');if(h)searchState(p,h).collected=true;
  updateCandyCount();invalidateSearchMarkers();
 }
-function setModuleTest(mode,dog='fed',pointId=null,round=0,continuous=false,priorGood=false){
+function setModuleTest(mode,dog='fed',pointId=null,round=0,continuous=true,priorGood=false){
  if(!dev||searchTransitionBusy||$('searchDialog').open)return;
- testMode=mode;testDogState=dog;testPointId=pointId;testRound=round;testContinuous=continuous;testPriorGood=priorGood;resetSearchProgress();player={...MAP.spawn};resetOpenings();
+ testMode=mode;testDogState=dog;testPointId=pointId;testRound=round;if(mode==='visitor')testContinuous=continuous;testPriorGood=priorGood;resetSearchProgress();player={...MAP.spawn};resetOpenings();
  if(mode==='visitor'||mode==='safety')seedTestCheckpoint(dog);
  if(mode==='safety')enterDogSafety();beginMainStory(pointId?'dog':mode,round,continuous);if(mode==='visitor'&&priorGood){for(let i=0;i<round;i++)recordVisitorChoice(i,visitorIsMonster(i)?'stab':i===5?'play':'give');const used=VISITOR_HUMANS.filter(i=>i<round).length;candyCount=Math.max(0,candyCount-used);updateCandyCount()}
  setDev(false);window.updateModuleTestStatus();forceGameDraw=true;
  if(mode==='dog'||pointId){const p=searchPoints.find(x=>x.id===(pointId||'doghouse'));if(p){player={x:p.x,y:p.y};openSearchDialog(p)}}
- if(mode==='visitor')$('hint').textContent='模块2 · 从指定访客沿步道走来开始；第一轮离开后可测试小刀。';
+ if(mode==='visitor')$('hint').textContent='模块2 · '+(continuous?'连续访客测试':'仅测试当前访客')+'；第一轮离开后可测试小刀。';
  else if(mode==='safety')$('hint').textContent='模块3预置：23:00 安全检查，可测试夜间狗窝补救。';
  else if(mode==='game')$('hint').textContent='正常游戏 · 从初始状态开始。';
  else $('hint').textContent='模块1 · 从初始糖果搜寻状态开始。';
 }
 window.updateModuleTestStatus=()=>{
  let e=$('testModeStatus');if(!e){e=document.createElement('span');e.id='testModeStatus';$('dogPhase').after(e)}
- let label=moduleNames[testMode]||'';if(testMode==='search'&&candyCount>=8&&dogSearchDone()&&dogStory.status!=='dead')label+=' · 已完成';
+ let label=moduleNames[testMode]||'';if(testMode==='visitor')label+=testContinuous?' · 连续测试':' · 单轮测试';if(testMode==='search'&&candyCount>=8&&dogSearchDone()&&dogStory.status!=='dead')label+=' · 已完成';
  e.textContent=label;e.hidden=!label;
 }
 function moduleTestPanel(){
@@ -43,7 +43,7 @@ function moduleTestPanel(){
  function btn(c,label,action){const b=el('button',label,c);b.onclick=action;return b}
  let c=card('正常游戏','从客厅出生点开始，不预置糖果或狗窝结果。');btn(c,'开始正常游戏',()=>setModuleTest('game'));
  c=card('模块1 · 糖果搜寻','完整四处搜糖与狗窝探索，或直接进入目标近景。');btn(c,'开始模块1',()=>setModuleTest('search'));btn(c,'直接测试狗窝',()=>setModuleTest('dog'));for(const p of searchPoints.filter(p=>p.id!=='doghouse'))btn(c,'直达'+p.name,()=>setModuleTest('search','fed',p.id));
- c=card('模块2 · 访客事件','预置8颗常规糖果，选定狗狗状态及访客轮次，直接测试敲门、对话与选择。首轮结束后需取得小刀。单轮测试或连续到第8轮；身份与分支已按访客表接入；台词及小游戏为待完善原型。');const roundSelect=el('select','',c);roundSelect.setAttribute('aria-label','测试访客轮次');for(let i=0;i<8;i++){const o=el('option',mainStoryConfig.visitors[i].name,c);o.value=i;roundSelect.append(o)}roundSelect.value=testRound;const ct=el('label','',c),continuousInput=el('input','',ct);continuousInput.type='checkbox';continuousInput.checked=testContinuous;ct.append(document.createTextNode(' 连续测试后续轮次（含未启用占位轮次）'));
+ c=card('模块2 · 访客事件','预置8颗常规糖果，选定狗狗状态及访客轮次，直接测试敲门、对话与选择。首轮结束后需取得小刀。默认连续测试到第8轮；取消勾选才只测试当前轮次。身份与分支已按访客表接入；台词及小游戏为待完善原型。');const roundSelect=el('select','',c);roundSelect.setAttribute('aria-label','测试访客轮次');for(let i=0;i<8;i++){const o=el('option',mainStoryConfig.visitors[i].name,c);o.value=i;roundSelect.append(o)}roundSelect.value=testRound;const ct=el('label','',c),continuousInput=el('input','',ct);continuousInput.type='checkbox';continuousInput.checked=testContinuous;ct.append(document.createTextNode(' 连续测试后续轮次（默认开启；取消勾选仅测试一轮）'));
  const priorLabel=el('label','',c),prior=el('input','',priorLabel);prior.type='checkbox';prior.checked=testPriorGood;priorLabel.append(document.createTextNode(' 模拟前面孩童均已给糖、怪物均已正确识别（用于测试隐藏奖励）'));
  btn(c,'进入模块2（已喂糖）',()=>setModuleTest('visitor','fed',null,+roundSelect.value,continuousInput.checked,prior.checked));btn(c,'进入模块2（未叫醒）',()=>setModuleTest('visitor','deferred',null,+roundSelect.value,continuousInput.checked,prior.checked));
  c=card('模块3 · 夜间安全检查（原型）','跳到23:00，直接检查狗窝夜间补救，不必重复前序剧情。');
