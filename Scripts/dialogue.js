@@ -1,5 +1,6 @@
 // Shared dialogue content + one global skin. All narrative choices use this renderer.
 const DIALOGUE_DEFAULTS={
+ 'safety.scissors':{name:'夜间 · 收好剪刀',title:'剪刀怎么还放在这里……',body:'',choices:{store:'收好剪刀',leave:'不管它'}},
  'safety.sleep':{name:'夜间 · 上床确认',title:'要上床睡觉吗？',body:'如果还有事情没做完，可以再检查一下。',choices:{yes:'上床睡觉',no:'再检查一下'}},
  'safety.pending':{name:'夜间 · 睡眠问询占位',title:'睡眠问询',body:'已进入睡眠流程。具体问询与完整结算规则待接入。',choices:{back:'返回安全检查'}},
 

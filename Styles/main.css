@@ -144,3 +144,12 @@
 #sleepDialog{position:fixed;width:min(620px,92vw);height:auto;max-height:90vh;padding:0;background:transparent;border:none;overflow:visible}
 #sleepStage .story-dialogue.story-result{position:relative;inset:auto;transform:none;max-height:80vh;width:100%;background:transparent;padding:0}
 #sleepStage .story-panel{max-height:75vh;overflow:auto;width:min(var(--dialogue-width,560px),100%)}
+
+#safetyProps{position:absolute;inset:0;pointer-events:none;z-index:16;overflow:hidden}
+#safetyProps[hidden],.safety-prop[hidden],#alarmHUD[hidden],#alarmHUD img[hidden]{display:none!important}
+.safety-prop{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;color:#9b9181;text-shadow:0 1px 2px #281c11;line-height:1}
+.safety-prop img{width:100%;height:100%;object-fit:contain}
+#safetyProp-alarm:not(:has(img)){color:#b3a58e}
+#alarmHUD{color:#d9c8a5;display:inline-flex;gap:4px;align-items:center}
+#alarmHUD img{width:20px;height:20px;object-fit:contain}
+.safety-map-preview{width:100%;height:auto;max-height:440px;object-fit:contain;cursor:crosshair}

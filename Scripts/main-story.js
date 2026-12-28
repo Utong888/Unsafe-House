@@ -35,7 +35,33 @@ function visitorGameDraft(win){return win?[
 ]}
 function visitorDefault(i){return {enabled:true,time:VISITOR_TIME_DRAFT[i],gap:5,doorText:VISITOR_CALL_DRAFT[i],walkSeconds:2.2,overheadColor:VISITOR_COLORS[i],appearanceLayout:Array.from({length:4},()=>({x:25,y:10,w:50,h:82})),choiceAppearance:0,giveAppearance:2,refuseAppearance:visitorIsMonster(i)?2:3,stabAppearance:visitorIsMonster(i)?3:4,stab:[],reward:i===6?[{speaker:'访客',text:'镇上给每户发了家庭报警器，记得看看邮箱。',appearance:0}]:[],playLabel:'玩游戏',stabLabel:'捅一刀',post:i===2?[{text:'刚才那是什么东西！',seconds:4,when:'stab'}]:[],name:i===0?'第一位访客':'第 '+(i+1)+' 位访客（待设计）',intro:visitorIntroDraft(i),give:visitorGiveDraft(i),gameWin:i===5?visitorGameDraft(true):[],gameLose:i===5?visitorGameDraft(false):[],refuse:visitorIsMonster(i)?[]:[{speaker:'访客',text:'好吧……再见。',appearance:3}],giveLabel:'给糖',refuseLabel:'不给糖'};}
 for(const [id,title] of [['search_story_bubble','气泡背景'],['search_story_knife','小刀场景图'],...Array.from({length:8},(_,i)=>[['search_visitor_'+(i+1)+'_background','访客 '+(i+1)+' · 全屏近景'],...Array.from({length:4},(_,j)=>['search_visitor_'+(i+1)+'_actor_'+(j+1),'访客 '+(i+1)+' · 外貌 '+(j+1)])]).flat()]){materialDefs[id]=[title,'#6c5440'];materials[id]=null}
-function defaultMainStoryConfig(){return {skin:{...STORY_SKIN},bubbles:Object.fromEntries(Object.entries(STORY_BUBBLES).map(([id,b])=>[id,{text:b.text,seconds:b.seconds}])),knife:{x:608,y:465,range:38,size:28},visitors:Array.from({length:8},(_,i)=>visitorDefault(i))}}
+// Night interactions: configuration is stored with the scene, runtime flags only in mainStory.
+const SAFETY_HINT='夜深了。你可以自由走动，靠近物件按 E 进行房屋安全检查；准备好后，与床交互。';
+const SAFETY_PROP_ASSETS={scissors:'search_safety_scissors',alarm:'search_safety_alarm_wall',inventory:'search_safety_alarm_item'};
+for(const [id,title] of [[SAFETY_PROP_ASSETS.scissors,'夜间 · 剪刀俯视素材'],[SAFETY_PROP_ASSETS.alarm,'夜间 · 墙面报警器'],[SAFETY_PROP_ASSETS.inventory,'夜间 · 报警器物品图']]){materialDefs[id]=[title,'#6c5440'];materials[id]=null}
+const SAFETY_POINT_DEFAULTS=[
+ {id:'mailbox',name:'邮箱',x:733,y:114,range:44,text:'邮箱里有一个家庭报警器。',empty:'邮箱里什么也没有。',taken:'报警器已经拿走了。'},
+ {id:'alarm',name:'报警器安装位置',x:669,y:319,range:33,z:17,w:21,h:27,text:'报警器装好了。',empty:'这面墙没什么特别的。',taken:'报警器已经安装好了。'},
+ {id:'scissors',name:'茶几上的剪刀',x:534,y:219,range:52,z:20,w:24,h:17,text:'还是把这些东西收起来比较好。',taken:'剪刀已经收好了。'},
+ {id:'bed',name:'床',x:310,y:320,range:36,text:''},
+ {id:'tv',name:'电视机',x:502,y:110,range:43,text:'这么晚了，电视节目也结束了。'},
+ {id:'sofa',name:'沙发',x:470,y:225,range:37,text:'还是回卧室睡吧。'},
+ {id:'fridge',name:'冰箱',x:575,y:463,range:32,text:'没什么想吃的。'},
+ {id:'wardrobe',name:'衣柜',x:315,y:285,range:34,text:'里面应该没什么东西了。'},
+ {id:'bookshelf',name:'书架',x:606,y:130,range:34,text:'今天发生的事情已经够多了……'},
+ {id:'bath',name:'浴缸',x:247,y:136,range:36,text:'明天再洗澡吧。'},
+ {id:'flowers',name:'花丛',x:190,y:489,range:31,text:'外面太黑了，什么都看不清。'}
+];
+const SAFETY_OPENING_NAMES={frontDoor:'前门',backDoor:'后门',livingWindow:'客厅窗户',bedroomWindow:'卧室窗户'};
+function defaultSafetyConfig(){return {hint:SAFETY_HINT,seconds:3,points:SAFETY_POINT_DEFAULTS.map(p=>({...p,enabled:true})),openingText:Object.fromEntries(Object.entries(SAFETY_OPENING_NAMES).map(([id,name])=>[id,{open:name+'打开了。',closed:name+'关好了。'}]))}}
+function loadSafetyConfig(raw){
+ const d=defaultSafetyConfig(),num=(v,f,min,max)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):f,text=(v,f)=>typeof v==='string'?v.slice(0,600):f;
+ d.hint=text(raw?.hint,d.hint);d.seconds=num(raw?.seconds,d.seconds,1,20);
+ d.points=d.points.map(p=>{const a=Array.isArray(raw?.points)?raw.points.find(q=>q?.id===p.id):null;if(!a)return p;const b={...p,x:num(a.x,p.x,40,940),y:num(a.y,p.y,40,610),range:num(a.range,p.range,8,150),enabled:['mailbox','alarm','scissors','bed'].includes(p.id)?true:a.enabled!==false};for(const k of ['text','empty','taken'])if(k in p)b[k]=text(a[k],p[k]);for(const [k,min,max] of [['z',0,150],['w',3,150],['h',3,150]])if(k in p)b[k]=num(a[k],p[k],min,max);return b});
+ for(const [id,q] of Object.entries(d.openingText)){q.open=text(raw?.openingText?.[id]?.open,q.open);q.closed=text(raw?.openingText?.[id]?.closed,q.closed)}return d;
+}
+function newSafetyState(){return {alarmTaken:false,alarmInstalled:false,scissorsStored:false,dogInitial:null,snapshot:null}}
+function defaultMainStoryConfig(){return {skin:{...STORY_SKIN},bubbles:Object.fromEntries(Object.entries(STORY_BUBBLES).map(([id,b])=>[id,{text:b.text,seconds:b.seconds}])),knife:{x:608,y:465,range:38,size:28},visitors:Array.from({length:8},(_,i)=>visitorDefault(i)),safety:defaultSafetyConfig()}}
 let mainStoryConfig=defaultMainStoryConfig();
 function mainStoryData(){return JSON.parse(JSON.stringify(mainStoryConfig))}
 function loadMainStory(raw){
@@ -44,6 +70,7 @@ function loadMainStory(raw){
  for(const k of ['background','text','border'])if(/^#[0-9a-f]{6}$/i.test(raw?.skin?.[k]||''))cfg.skin[k]=raw.skin[k];
  for(const [id,b] of Object.entries(cfg.bubbles)){const r=raw?.bubbles?.[id];if(typeof r?.text==='string')b.text=r.text.slice(0,600);b.seconds=num(r?.seconds,b.seconds,1,20)}
  for(const [k,min,max] of [['x',40,940],['y',40,600],['range',12,100],['size',12,90]])cfg.knife[k]=num(raw?.knife?.[k],cfg.knife[k],min,max);
+ cfg.safety=loadSafetyConfig(raw?.safety);
  cfg.visitors=cfg.visitors.map((v,i)=>{const r=raw?.visitors?.[i];if(!r||typeof r!=='object')return v;if(i!==0&&typeof r.enabled==='boolean')v.enabled=r.enabled;
   if(typeof r.time==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(r.time))v.time=(i===6&&r.time==='22:10')?'21:40':r.time;
   v.gap=num(r.gap,v.gap,0,120);
@@ -61,7 +88,7 @@ function loadMainStory(raw){
   }
   return v});mainStoryConfig=cfg;
 }
-function newMainStory(){return {mode:'game',phase:'search',started:false,round:0,continuous:false,visitorChoices:{},clues:{badge:false,curfew:false,alarm:false},ending:null,waitRemaining:0,hasKnife:false,firstDeparture:false,queued:[],active:null,seen:new Set(),knockElapsed:0,last:0,visitorActor:null}}
+function newMainStory(){return {mode:'game',phase:'search',started:false,round:0,continuous:false,visitorChoices:{},clues:{badge:false,curfew:false,alarm:false},ending:null,waitRemaining:0,hasKnife:false,firstDeparture:false,queued:[],active:null,seen:new Set(),knockElapsed:0,last:0,visitorActor:null,safety:newSafetyState()}}
 let mainStory=newMainStory();
 function resetMainStory(){mainStory=newMainStory();hideStoryOverlays();updateMainStoryHUD()}
 function beginMainStory(mode='game',round=0,continuous=true){
@@ -119,7 +146,7 @@ function visitorBackground(round){for(let i=round;i>=0;i--){const url=overrides[
 
 function onStorySearchReturn(p){
  if(!mainStory.started||mainStory.phase!=='search'&&mainStory.phase!=='safety')return;
- if(p.id==='doghouse'&&dogStory.status==='fed')queueStoryBubble('escaped');
+ if(p.id==='doghouse'&&dogStory.status==='fed'&&(mainStory.phase!=='safety'||mainStory.safety.dogInitial!=='fed'))queueStoryBubble('escaped');
  if(mainStory.phase!=='search'||mainStory.mode==='dog')return;
  if(candyCount>=8&&searchPoints.every(searchDone)&&dogStory.status!=='dead'&&!mainStory.seen.has('collected')){
   queueStoryBubble('collected',()=>{if(mainStory.mode==='search'){mainStory.phase='search-complete';$('hint').textContent='模块1完成，可在开发者模式直接开始模块2。'}else{startVisitorArrival(0)}updateMainStoryHUD()})
@@ -135,6 +162,7 @@ function paintStoryBubble(id,cfg=mainStoryConfig.bubbles[id]){const b=$('storyBu
  placeStoryElement(b,anchorStory(kind),s.offsetY);b.classList.toggle('knocking',id==='knock');
 }
 function updateMainStoryFrame(now){
+ paintSafetyProps();
  if(!mainStory.started||!running||searchTransitionBusy||document.hidden){mainStory.last=now;hideStoryOverlays();return}
  if(!mainStory.active&&mainStory.queued.length){const q=mainStory.queued.shift();mainStory.active={...q,remaining:(q.cfg||mainStoryConfig.bubbles[q.id]).seconds*1000}}
  const dt=mainStory.last?Math.min(100,Math.max(0,now-mainStory.last)):0;mainStory.last=now;const hadBubble=!!mainStory.active||mainStory.queued.length>0;
@@ -170,12 +198,12 @@ function closeVisitorFrontDoor(){
 }
 function storyInteract(){
  if(!mainStory.started)return false;
- if(mainStory.phase==='safety'&&nearSafetyBed()){openSleepConfirmation();return true}
+ if(mainStory.phase==='safety')return interactSafety();
  if(mainStory.phase==='knocking'){const door=openings.find(o=>o.id==='frontDoor');if(door&&openingDistance(door)<=door.config.range){if(!door.open){door.open=true;refreshObstacles();staticKey=groundKey='';forceGameDraw=true}openVisitorDialog(mainStory.round);return true}}
  if(mainStory.phase==='knife'){const k=mainStoryConfig.knife;if(Math.hypot(player.x-k.x,player.y-k.y)<=k.range){mainStory.hasKnife=true;if(mainStory.active?.id==='knife')mainStory.active=null;mainStory.queued=mainStory.queued.filter(q=>q.id!=='knife');queueStoryBubble('armed');scheduleNextVisitor(mainStory.round);return true}}
  return false
 }
-function mainStoryPrompt(){if(mainStory.phase==='safety'&&nearSafetyBed())return 'E · 与床交互';if(mainStory.phase==='knocking'){const o=openings.find(o=>o.id==='frontDoor');if(o&&openingDistance(o)<=o.config.range)return 'E · 开门接待访客'}if(mainStory.phase==='knife'){const k=mainStoryConfig.knife;if(Math.hypot(player.x-k.x,player.y-k.y)<=k.range)return 'E · 拿起小刀'}return ''}
+function mainStoryPrompt(){if(mainStory.phase==='safety')return nearestSafetyTarget()?.id==='bed'?'E · 与床交互':'';if(mainStory.phase==='knocking'){const o=openings.find(o=>o.id==='frontDoor');if(o&&openingDistance(o)<=o.config.range)return 'E · 开门接待访客'}if(mainStory.phase==='knife'){const k=mainStoryConfig.knife;if(Math.hypot(player.x-k.x,player.y-k.y)<=k.range)return 'E · 拿起小刀'}return ''}
 async function openVisitorDialog(round=0,preview=false){
  const d=$('searchDialog'),stage=$('searchStage'),close=$('searchClose');if(d.open||searchTransitionBusy)return;
  searchTransitionBusy=true;const wasRunning=running;running=false;keys.clear();hideStoryOverlays();if(!preview)mainStory.phase='visiting';updateMainStoryHUD();const v=mainStoryConfig.visitors[round];let page=0,phase='intro',locked=false,closed=false,appearance=1,renderedAppearance=0,chosen=null,gameOutcome=null,result=null,rewardAvailable=false,rewardPlayed=false,guessGame=null;
@@ -240,28 +268,76 @@ function renderNumberGame(stage,game,complete){
  form.onsubmit=e=>{e.preventDefault();if(!input.value.trim())return;if(submitNumberGuess(game,Number(input.value))===null)return;input.value='';refresh();if(!game.outcome)input.focus()};
  refresh();
 }
-// Module 3 entry: allow ordinary door/window and doghouse interactions, with no search glows.
-const SAFETY_HINT='夜深了。你可以自由走动，靠近物件按 E 进行房屋安全检查；准备好后，与床交互。';
+// Module 3: use a shared nearest-target rule. No glows, even for the required targets.
+function safetyHint(){return mainStoryConfig.safety.hint}
 function beginSafetyPhase(){
- mainStory.phase='safety';enterDogSafety();invalidateSearchMarkers();$('hint').textContent=SAFETY_HINT;updateMainStoryHUD();
+ mainStory.phase='safety';mainStory.safety.dogInitial=dogStory.status;enterDogSafety();invalidateSearchMarkers();$('hint').textContent=safetyHint();updateMainStoryHUD();
 }
-function nearSafetyBed(){
- const i=MAP.objects.findIndex(o=>o[0]==='床');
- if(i<0||objectSettings[i]?.hidden)return false;
- const [,x,y,w,h]=MAP.objects[i];
- const distance=Math.hypot(player.x-Math.max(x,Math.min(x+w,player.x)),player.y-Math.max(y,Math.min(y+h,player.y)));
- return distance<=36&&!openings.some(o=>openingDistance(o)<=o.config.range&&openingDistance(o)<=distance);
+function safetyPoint(id){return mainStoryConfig.safety.points.find(p=>p.id===id)}
+function nearestSafetyTarget(){
+ const candidates=[];
+ for(const o of openings){const distance=openingDistance(o);if(distance<=o.config.range)candidates.push({id:o.id,kind:'opening',distance,opening:o})}
+ const dog=searchPoints.find(p=>p.id==='doghouse');
+ if(dog?.enabled){const distance=searchDistance(dog);if(distance<=dog.range)candidates.push({id:'doghouse',kind:'dog',distance,point:dog})}
+ for(const p of mainStoryConfig.safety.points){const distance=Math.hypot(player.x-p.x,player.y-p.y);if(p.enabled&&distance<=p.range)candidates.push({id:p.id,kind:'point',point:p,distance})}
+ return candidates.sort((a,b)=>a.distance-b.distance)[0];
+}
+function nearSafetyBed(){return nearestSafetyTarget()?.id==='bed'}
+function showSafetyBubble(text){
+ if(!text?.trim())return;
+ const cfg={text,seconds:mainStoryConfig.safety.seconds,anchor:'player'};
+ mainStory.active={id:'safety-interaction',cfg,remaining:cfg.seconds*1000};
+}
+function safetySnapshot(){const s=mainStory.safety;return {openings:Object.fromEntries(openings.map(o=>[o.id,!o.open])),dogReady:dogStory.status==='fed',alarmEligible:mainStory.clues.alarm,alarmTaken:s.alarmTaken,alarmInstalled:s.alarmInstalled,scissorsStored:s.scissorsStored,alarmReady:s.alarmInstalled&&s.scissorsStored}}
+function interactSafety(){
+ const t=nearestSafetyTarget();if(!t){$('hint').textContent=safetyHint();return true}
+ if(t.kind==='opening'){if(changeOpening(t.opening))showSafetyBubble(mainStoryConfig.safety.openingText[t.id][t.opening.open?'open':'closed']);return true}
+ if(t.kind==='dog'){openSearchDialog(t.point);return true}
+ const p=t.point,s=mainStory.safety;
+ if(p.id==='bed'){openSleepConfirmation();return true}
+ if(p.id==='mailbox'){
+  if(s.alarmTaken||s.alarmInstalled)showSafetyBubble(p.taken);
+  else if(mainStory.clues.alarm){s.alarmTaken=true;showSafetyBubble(p.text);updateMainStoryHUD()}
+  else showSafetyBubble(p.empty);
+ }else if(p.id==='alarm'){
+  if(s.alarmInstalled)showSafetyBubble(p.taken);
+  else if(s.alarmTaken){s.alarmInstalled=true;showSafetyBubble(p.text);updateMainStoryHUD()}
+  else showSafetyBubble(p.empty);
+ }else if(p.id==='scissors'){
+  if(s.scissorsStored)showSafetyBubble(p.taken);
+  else openScissorsConfirmation(p);
+ }else showSafetyBubble(p.text);
+ return true;
+}
+// Separate visual layer from the interaction ranges; works in Canvas and GPU modes.
+function paintSafetyProps(){
+ const root=$('safetyProps');if(!root)return;
+ const visible=running&&!searchTransitionBusy&&!document.hidden;
+ root.hidden=!visible;if(!visible)return;
+ const s=mainStory.safety,items=[['scissors',!s.scissorsStored],['alarm',s.alarmInstalled]];
+ const view=window.gpuActive?$('gpuMap'):canvas,scale=(view||canvas).getBoundingClientRect().width/1120;
+ for(const [id,show] of items){
+  const node=$('safetyProp-'+id),p=safetyPoint(id);node.hidden=!show;if(!show)continue;
+  const url=overrides[SAFETY_PROP_ASSETS[id]]||'';
+  if(node.dataset.art!==url){node.dataset.art=url;node.replaceChildren();if(url){const im=document.createElement('img');im.src=url;im.alt='';node.append(im)}else{node.textContent=id==='scissors'?'✂':'▣';}}
+  node.style.width=p.w*scale+'px';node.style.height=p.h*scale+'px';node.style.fontSize=Math.min(p.w,p.h)*scale+'px';placeStoryElement(node,project(p.x,p.y,flat?0:p.z))
+ }
+ const inventory=$('alarmHUD');if(inventory){inventory.hidden=!s.alarmTaken||s.alarmInstalled;const img=inventory.querySelector('img'),url=overrides[SAFETY_PROP_ASSETS.inventory]||'';img.hidden=!url;if(url&&img.getAttribute('src')!==url)img.src=url}
+}
+function safetyModal(node,handlers,afterClose){
+ const d=$('sleepDialog');if(!d||d.open||searchTransitionBusy||!running)return;
+ const wasRunning=running;running=false;keys.clear();hideStoryOverlays();$('safetyProps').hidden=true;
+ const stage=$('sleepStage');let closed=false;
+ function close(){if(closed)return;closed=true;d.close();running=wasRunning;keys.clear();$('hint').textContent=safetyHint();updateMainStoryHUD();afterClose?.()}
+ d.oncancel=e=>{e.preventDefault();close()};d.onclose=()=>{if(!closed){closed=true;running=wasRunning;keys.clear();afterClose?.()}};
+ stage.replaceChildren();renderStoryDialogue(stage,node,handlers(close,stage),{result:true});d.showModal();
+}
+function openScissorsConfirmation(p){
+ safetyModal('safety.scissors',close=>({store:()=>{mainStory.safety.scissorsStored=true;close();showSafetyBubble(p.text)},leave:close}));
 }
 function openSleepConfirmation(){
- const d=$('sleepDialog');if(!d||d.open||searchTransitionBusy||!running)return;
- const wasRunning=running;running=false;keys.clear();hideStoryOverlays();
- const stage=$('sleepStage');
- function close(){if(d.open)d.close();mainStory.phase='safety';running=wasRunning;keys.clear();$('hint').textContent=SAFETY_HINT;updateMainStoryHUD()}
- function confirmSleep(){mainStory.phase='sleep-pending';updateMainStoryHUD();stage.replaceChildren();
-  // Placeholder checkpoint until the actual questions and complete ending rules are specified.
-  renderStoryDialogue(stage,'safety.pending',{back:close},{result:true});
- }
- stage.replaceChildren();renderStoryDialogue(stage,'safety.sleep',{yes:confirmSleep,no:close},{result:true});
- d.oncancel=e=>{e.preventDefault();close()};d.onclose=()=>{if(mainStory.phase==='sleep-pending')mainStory.phase='safety';running=wasRunning;keys.clear();updateMainStoryHUD()};
- d.showModal();
+ safetyModal('safety.sleep',(close,stage)=>({yes:()=>{
+   mainStory.safety.snapshot=safetySnapshot();mainStory.phase='sleep-pending';updateMainStoryHUD();stage.replaceChildren();
+   renderStoryDialogue(stage,'safety.pending',{back:close},{result:true});
+ },no:close}),()=>{mainStory.phase='safety';mainStory.safety.snapshot=null;updateMainStoryHUD()});
 }

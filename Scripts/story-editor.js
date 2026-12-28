@@ -50,7 +50,7 @@ function mainStoryPanel(){
  const aFields=el('div');aFields.className='editor-fields';const ar=r.appearanceLayout[storyEditorAppearance-1];for(const [k,label,min,max] of [['x','当前外貌 X %',-100,100],['y','当前外貌 Y %',-100,100],['w','当前外貌宽度 %',1,250],['h','当前外貌高度 %',1,250]])input(aFields,label,ar[k],val=>{ar[k]=val;refreshActor()},'number',min,max);
  function appearanceInput(parent,label,value,fn){const l=el('label',label,parent);const select=el('select',undefined,l);select.setAttribute('aria-label',label);for(let j=0;j<=4;j++){const o=el('option',j===0?'保持原外貌':'外貌 '+j,select);o.value=j}select.value=value||0;select.onchange=()=>{fn(+select.value);dirty()};return select}
  section('lines');el('h3','对话与选项');
- el('p',storyEditorRound===5?'本轮：玩游戏（开发占位）或捅一刀；游戏输赢均安全，分别配置两套结果对话。':visitorIsMonster(storyEditorRound)?'本轮机制：给糖或不给糖均触发死亡，捅一刀安全。':'本轮机制：给糖 / 不给糖安全；取得小刀后误伤孩童触发抓捕。');
+ el('p',storyEditorRound===5?'本轮：玩猜数字游戏或捅一刀；游戏输赢均安全，分别配置两套结果对话。':visitorIsMonster(storyEditorRound)?'本轮机制：给糖或不给糖均触发死亡，捅一刀安全。':'本轮机制：给糖 / 不给糖安全；取得小刀后误伤孩童触发抓捕。');
  const options=el('details');options.className='story-advanced';el('summary','选项文字与默认外貌（可展开）',options);
  appearanceInput(options,'进入选择时的外貌',r.choiceAppearance,val=>r.choiceAppearance=val);appearanceInput(options,storyEditorRound===5?'游戏结束后默认外貌':'给糖后默认外貌',r.giveAppearance,val=>r.giveAppearance=val);if(storyEditorRound!==5)appearanceInput(options,'不给糖后默认外貌',r.refuseAppearance,val=>r.refuseAppearance=val);if(storyEditorRound>0)appearanceInput(options,'捅一刀后默认外貌',r.stabAppearance,val=>r.stabAppearance=val);
 
@@ -74,4 +74,67 @@ function mainStoryPanel(){
  function renderThoughts(){thoughtList.replaceChildren();r.post.forEach((q,i)=>{const row=el('div',undefined,thoughtList);row.className='module-test-card';const when=el('select',undefined,row);when.setAttribute('aria-label','气泡 '+(i+1)+' 触发条件');for(const [val,t] of [['all','无论选择'],['give','仅给糖'],['refuse','仅不给糖'],['stab','仅捅一刀'],['play','仅玩游戏'],...(storyEditorRound===5?[['win','仅游戏获胜'],['lose','仅游戏失败']]:[])]){const o=el('option',t,when);o.value=val}when.value=q.when;when.onchange=()=>{q.when=when.value;dirty()};const ta=el('textarea',undefined,row);ta.rows=2;ta.value=q.text;ta.placeholder='玩家心理活动（留空跳过）';ta.setAttribute('aria-label','离开后气泡 '+(i+1));ta.style.cssText='display:block;width:100%;min-height:62px;background:#171b1e;color:#eee;padding:8px';ta.oninput=()=>{q.text=ta.value;dirty()};input(row,'显示时间（秒）',q.seconds,val=>q.seconds=val,'number',1,20);button('上移',()=>{if(i>0){[r.post[i-1],r.post[i]]=[r.post[i],r.post[i-1]];dirty();renderThoughts()}},row).disabled=i===0;button('下移',()=>{if(i<r.post.length-1){[r.post[i+1],r.post[i]]=[r.post[i],r.post[i+1]];dirty();renderThoughts()}},row).disabled=i===r.post.length-1;button('删除',()=>{r.post.splice(i,1);dirty();renderThoughts()},row)});if(!r.post.length)el('p','当前未配置气泡。',thoughtList)}
  renderThoughts();button('添加离开后气泡',()=>{if(r.post.length>=20)return;r.post.push({text:'',seconds:4,when:'all'});dirty();renderThoughts()},thought);
  selectTab(storyEditorTab);
+}
+
+// Night-only map/config inspector. Physical door/window and doghouse coordinates
+// remain linked to their existing scene editors, never duplicated.
+let safetyEditorSelection='scissors';
+function safetyEditorPanel(){
+ const root=$('fileView');root.replaceChildren();$('fileTitle').textContent='Scene / 夜间安全检查编辑器';
+ const cfg=mainStoryConfig.safety,el=(tag,text,parent=root)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;parent.append(n);return n};
+ const toolbar=el('div');toolbar.className='editor-toolbar';
+ const status=el('p','可在地图上点击设置位置，或者直接填写坐标；修改后保存。');
+ const dirty=()=>status.textContent='已修改，尚未保存。';
+ const button=(t,fn,parent=toolbar)=>{const b=el('button',t,parent);b.onclick=fn;return b};
+ async function save(){try{await saveAllConfig('保存夜间安全检查配置');status.textContent='已保存到浏览器，完整工程导出时会一起保留。'}catch(e){status.textContent='保存失败：'+e.message}}
+ button('保存夜间配置',save);button('返回模块测试',moduleTestPanel);
+ const sel=el('select',undefined,toolbar);sel.setAttribute('aria-label','夜间交互点');
+ const choices=[...cfg.points.map(p=>[p.id,p.name]),['doghouse','狗窝'],...Object.entries(SAFETY_OPENING_NAMES)];
+ for(const [id,name] of choices){const o=el('option',name,sel);o.value=id}sel.value=safetyEditorSelection;sel.onchange=()=>{safetyEditorSelection=sel.value;safetyEditorPanel()};
+ const point=cfg.points.find(p=>p.id===safetyEditorSelection),opening=openings.find(o=>o.id===safetyEditorSelection),dog=searchPoints.find(p=>p.id==='doghouse');
+ const preview=el('img');preview.className='safety-map-preview';preview.alt='夜间交互点位预览';const fieldWrap=el('div');fieldWrap.className='editor-fields';
+ const numeric={};
+ function number(parent,label,value,min,max,fn,key){const l=el('label',label,parent),i=el('input',undefined,l);i.type='number';i.min=min;i.max=max;i.step='1';i.value=value;i.onchange=()=>{if(!i.value.trim()||!Number.isFinite(+i.value))return;i.value=Math.max(min,Math.min(max,+i.value));fn(+i.value);dirty();refreshMap()};if(key)numeric[key]=i;return i}
+ function area(parent,label,value,onChange){const l=el('label',label,parent),t=el('textarea',undefined,l);t.rows=2;t.maxLength=600;t.value=value;t.oninput=()=>{onChange(t.value);dirty()};return t}
+ function drawRange(x,y,range,selected,enabled=true){const a=project(x,y);ctx.beginPath();ctx.ellipse(a[0],a[1],range,range*(flat?.98:.88),0,0,Math.PI*2);ctx.fillStyle=selected?'#e8be6740':'#aaaaaa12';ctx.strokeStyle=selected?'#f4ce77':enabled?'#d8d6c180':'#9995';ctx.lineWidth=selected?3:1;ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(a[0],a[1],selected?4:2,0,Math.PI*2);ctx.fillStyle=selected?'#fff0b0':'#b9b7a7';ctx.fill()}
+ function refreshMap(){
+  draw(true);ctx.save();
+  for(const p of cfg.points)drawRange(p.x,p.y,p.range,p===point,p.enabled);
+  if(dog)drawRange(dog.x,dog.y,dog.range,safetyEditorSelection==='doghouse',dog.enabled);
+  for(const o of openings){const [a,b,c,d]=o.segment;ctx.beginPath();ctx.moveTo(...project(a,b));ctx.lineTo(...project(c,d));ctx.strokeStyle=o===opening?'#f4ce77':'#d8d6c180';ctx.lineWidth=o.config.range*2;ctx.globalAlpha=.15;ctx.lineCap='round';ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=o===opening?4:2;ctx.stroke()}
+  for(const id of ['scissors','alarm']){const p=safetyPoint(id),a=project(p.x,p.y,flat?0:p.z),im=materials[SAFETY_PROP_ASSETS[id]];if(im&&overrides[SAFETY_PROP_ASSETS[id]])ctx.drawImage(im,a[0]-p.w/2,a[1]-p.h/2,p.w,p.h);else{ctx.font=p.h+'px system-ui';ctx.fillStyle='#b2a995';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(id==='scissors'?'✂':'▣',...a)}}
+  ctx.restore();preview.src=canvas.toDataURL();
+ }
+ if(point){
+  el('p','地图上黄色范围为选中点。点击地图移动交互中心；红绿标记只用于策划，游戏内不显示范围。');
+  for(const [k,label,min,max] of [['x','世界 X',40,940],['y','世界 Y',40,610],['range','交互范围',8,150],['z','美术高度（不影响交互）',0,150],['w','素材宽度',3,150],['h','素材高度',3,150]])if(k in point)number(fieldWrap,label,point[k],min,max,v=>point[k]=v,k);
+  preview.onclick=e=>{
+   const r=preview.getBoundingClientRect(),scale=Math.min(r.width/1120,r.height/720),lx=(e.clientX-r.left-(r.width-1120*scale)/2)/scale,ly=(e.clientY-r.top-(r.height-720*scale)/2)/scale;
+   if(lx<0||lx>1120||ly<0||ly>720)return;
+   point.x=Math.max(40,Math.min(940,Math.round(lx-75)));point.y=Math.max(40,Math.min(610,Math.round((ly-65)/(flat?.98:.88))));
+   numeric.x.value=point.x;numeric.y.value=point.y;dirty();refreshMap()
+  };
+  if(!['mailbox','alarm','scissors','bed'].includes(point.id)){const l=el('label','',root),check=el('input',undefined,l);check.type='checkbox';check.checked=point.enabled;l.append(document.createTextNode(' 启用此非关键交互'));check.onchange=()=>{point.enabled=check.checked;dirty();refreshMap()}}
+  for(const [k,label] of [['text','正常交互气泡'],['empty','未获得资格 / 未携带道具时'],['taken','已经完成时']])if(k in point&&point.id!=='bed')area(root,label,point[k],v=>point[k]=v);
+  if(point.id==='bed'||point.id==='scissors')button('编辑弹窗文字及选项（全局剧情）',dialoguePanel,root);
+ }else if(opening){
+  el('p','门窗使用原有真实开口位置和交互范围，避免出现两套不一致的点位。');
+  button('打开门窗编辑器（位置、范围、美术）',openingPanel,root);
+  for(const [k,label] of [['open','打开时气泡'],['closed','关闭时气泡']])area(root,label,cfg.openingText[opening.id][k],v=>cfg.openingText[opening.id][k]=v)
+ }else{
+  el('p','狗窝沿用白天的交互点和近景。夜间若已经喂糖，只显示醒着的狗；若白天未叫醒，则复用原剧情。');
+  button('打开糖果交互点编辑器（狗窝位置与范围）',searchPanel,root);button('编辑狗窝剧情文案',dialoguePanel,root);
+ }
+ el('h3','夜间公共提示');
+ area(root,'进入安全检查的提示',cfg.hint,v=>cfg.hint=v);
+ number(root,'心理气泡显示秒数',cfg.seconds,1,20,v=>cfg.seconds=v);
+ el('h3','物件素材');
+ const assets=[['scissors','剪刀俯视图（开局起可见）'],['alarm','墙面报警器（安装后可见）'],['inventory','报警器物品图（取得后 HUD 可见）']];
+ for(const [key,label] of assets){
+  const id=SAFETY_PROP_ASSETS[key],wrap=el('div',undefined,root);wrap.className='dialogue-asset-row';
+  const lab=el('label',label,wrap),input=el('input',undefined,lab);input.type='file';input.accept='image/png,image/jpeg,image/webp';if(overrides[id]){const im=el('img',undefined,wrap);im.src=overrides[id];im.alt=label}
+  input.onchange=async()=>{try{const f=input.files[0];if(!f)return;if(f.size>20*1024*1024)throw Error('图片最大 20 MB');await applyMaterial(id,await optimizeImage(f,id,false));await save();safetyEditorPanel()}catch(e){status.textContent='导入失败：'+e.message}};
+  const clear=button('恢复默认占位',async()=>{if(!confirm('恢复此素材默认占位？'))return;delete overrides[id];materials[id]=null;await save();safetyEditorPanel()},wrap);clear.disabled=!overrides[id];
+ }
+ refreshMap();
 }
