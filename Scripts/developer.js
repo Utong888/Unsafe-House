@@ -18,14 +18,14 @@ function seedTestCheckpoint(dog='fed'){
  updateCandyCount();invalidateSearchMarkers();
 }
 function setModuleTest(mode,dog='fed',pointId=null,round=0,continuous=true,priorGood=false){
- if(!dev||searchTransitionBusy||$('searchDialog').open)return;
+ if(!dev||searchTransitionBusy||$('searchDialog').open||$('sleepDialog').open)return;
  testMode=mode;testDogState=dog;testPointId=pointId;testRound=round;if(mode==='visitor')testContinuous=continuous;testPriorGood=priorGood;resetSearchProgress();player={...MAP.spawn};resetOpenings();
  if(mode==='visitor'||mode==='safety')seedTestCheckpoint(dog);
  if(mode==='safety')enterDogSafety();beginMainStory(pointId?'dog':mode,round,continuous);if(mode==='visitor'&&priorGood){for(let i=0;i<round;i++)recordVisitorChoice(i,visitorIsMonster(i)?'stab':i===5?'play':'give');const used=VISITOR_HUMANS.filter(i=>i<round).length;candyCount=Math.max(0,candyCount-used);updateCandyCount()}
  setDev(false);window.updateModuleTestStatus();forceGameDraw=true;
  if(mode==='dog'||pointId){const p=searchPoints.find(x=>x.id===(pointId||'doghouse'));if(p){player={x:p.x,y:p.y};openSearchDialog(p)}}
  if(mode==='visitor')$('hint').textContent='模块2 · '+(continuous?'连续访客测试':'仅测试当前访客')+'；第一轮离开后可测试小刀。';
- else if(mode==='safety')$('hint').textContent='模块3预置：23:00 安全检查，可测试夜间狗窝补救。';
+ else if(mode==='safety')$('hint').textContent=SAFETY_HINT;
  else if(mode==='game')$('hint').textContent='正常游戏 · 从初始状态开始。';
  else $('hint').textContent='模块1 · 从初始糖果搜寻状态开始。';
 }
@@ -43,10 +43,10 @@ function moduleTestPanel(){
  function btn(c,label,action){const b=el('button',label,c);b.onclick=action;return b}
  let c=card('正常游戏','从客厅出生点开始，不预置糖果或狗窝结果。');btn(c,'开始正常游戏',()=>setModuleTest('game'));
  c=card('模块1 · 糖果搜寻','完整四处搜糖与狗窝探索，或直接进入目标近景。');btn(c,'开始模块1',()=>setModuleTest('search'));btn(c,'直接测试狗窝',()=>setModuleTest('dog'));for(const p of searchPoints.filter(p=>p.id!=='doghouse'))btn(c,'直达'+p.name,()=>setModuleTest('search','fed',p.id));
- c=card('模块2 · 访客事件','预置8颗常规糖果，选定狗狗状态及访客轮次，直接测试敲门、对话与选择。首轮结束后需取得小刀。默认连续测试到第8轮；取消勾选才只测试当前轮次。身份与分支已按访客表接入；台词及小游戏为待完善原型。');const roundSelect=el('select','',c);roundSelect.setAttribute('aria-label','测试访客轮次');for(let i=0;i<8;i++){const o=el('option',mainStoryConfig.visitors[i].name,c);o.value=i;roundSelect.append(o)}roundSelect.value=testRound;const ct=el('label','',c),continuousInput=el('input','',ct);continuousInput.type='checkbox';continuousInput.checked=testContinuous;ct.append(document.createTextNode(' 连续测试后续轮次（默认开启；取消勾选仅测试一轮）'));
+ c=card('模块2 · 访客事件','预置8颗常规糖果，选定狗狗状态及访客轮次，直接测试敲门、对话与选择。首轮结束后需取得小刀。默认连续测试到第8轮；取消勾选才只测试当前轮次。第六位访客可测试猜数字与胜负分支。');const roundSelect=el('select','',c);roundSelect.setAttribute('aria-label','测试访客轮次');for(let i=0;i<8;i++){const o=el('option',mainStoryConfig.visitors[i].name,c);o.value=i;roundSelect.append(o)}roundSelect.value=testRound;const ct=el('label','',c),continuousInput=el('input','',ct);continuousInput.type='checkbox';continuousInput.checked=testContinuous;ct.append(document.createTextNode(' 连续测试后续轮次（默认开启；取消勾选仅测试一轮）'));
  const priorLabel=el('label','',c),prior=el('input','',priorLabel);prior.type='checkbox';prior.checked=testPriorGood;priorLabel.append(document.createTextNode(' 模拟前面孩童均已给糖、怪物均已正确识别（用于测试隐藏奖励）'));
  btn(c,'进入模块2（已喂糖）',()=>setModuleTest('visitor','fed',null,+roundSelect.value,continuousInput.checked,prior.checked));btn(c,'进入模块2（未叫醒）',()=>setModuleTest('visitor','deferred',null,+roundSelect.value,continuousInput.checked,prior.checked));
- c=card('模块3 · 夜间安全检查（原型）','跳到23:00，直接检查狗窝夜间补救，不必重复前序剧情。');
+ c=card('模块3 · 夜间安全检查（原型）','跳到23:00，可检查门窗、狗窝并与床交互。不显示交互光点；睡眠问询及结算暂为占位。');
  btn(c,'开始安全检查（未叫醒）',()=>setModuleTest('safety','deferred'));btn(c,'开始安全检查（已喂糖）',()=>setModuleTest('safety','fed'));
  if(testMode!=='game')btn(v,'重测当前模块',()=>setModuleTest(testMode,testDogState,testPointId,testRound,testContinuous,testPriorGood));btn(v,'返回当前游戏（不重置）',()=>setDev(false));
 }

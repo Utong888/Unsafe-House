@@ -1,5 +1,8 @@
 // Shared dialogue content + one global skin. All narrative choices use this renderer.
 const DIALOGUE_DEFAULTS={
+ 'safety.sleep':{name:'夜间 · 上床确认',title:'要上床睡觉吗？',body:'如果还有事情没做完，可以再检查一下。',choices:{yes:'上床睡觉',no:'再检查一下'}},
+ 'safety.pending':{name:'夜间 · 睡眠问询占位',title:'睡眠问询',body:'已进入睡眠流程。具体问询与完整结算规则待接入。',choices:{back:'返回安全检查'}},
+
  'dog.wake':{name:'狗窝 · 是否叫醒',title:'狗狗还在睡觉。',body:'要叫醒它吗？',choices:{wake:'叫醒狗狗',sleep:'不叫醒'}},
  'dog.hungry':{name:'狗窝 · 索糖',title:'它醒了。',body:'它盯着你手里的糖果。',choices:{feed:'喂它糖',refuse:'不喂糖'}},
  'dog.defer':{name:'狗窝 · 开局不叫醒',title:'让它继续睡吧。',body:'',choices:{back:'返回'}},

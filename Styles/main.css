@@ -131,3 +131,16 @@
 .story-advanced{margin:6px 0 10px;border:1px solid #4b5a5e;border-radius:5px;padding:8px}
 .story-advanced summary{cursor:pointer;color:#bfcacc}
 @media(min-width:1000px){#fileView [data-story-tab=bubbles]:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px}#fileView [data-story-tab=bubbles] h3{grid-column:1/-1}#fileView [data-story-tab=bubbles] .module-test-card{margin:0;min-width:0}}
+
+/* In-world clock and shared-skin number game */
+#houseClock{position:absolute;z-index:17;top:14px;right:16px;padding:7px 13px;background:#201a16cf;border:1px solid #9e866980;border-radius:5px;font-size:clamp(16px,2.2vw,25px);font-weight:600;color:#f1dfbd;letter-spacing:1px;font-variant-numeric:tabular-nums;pointer-events:none}
+.guess-status{font-size:var(--dialogue-bodySize,16px);color:var(--dialogue-title);margin:8px 0;font-weight:600}
+.guess-history{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:6px 0 9px}
+.guess-history span{font-size:12px;padding:3px 7px;border:1px solid var(--dialogue-border);border-radius:4px;color:var(--dialogue-body)}
+.guess-form{display:flex;align-items:center;justify-content:center;gap:8px}
+.guess-form input{width:105px!important;min-width:0;margin:0!important;padding:7px!important;min-height:var(--dialogue-buttonHeight,35px);text-align:center;font-size:16px;border:1px solid var(--dialogue-border);border-radius:var(--dialogue-radius,4px);background:#171310;color:var(--dialogue-title)}
+.guess-form .story-actions{flex:0 1 160px}
+.guess-form .story-actions button{min-width:0}
+#sleepDialog{position:fixed;width:min(620px,92vw);height:auto;max-height:90vh;padding:0;background:transparent;border:none;overflow:visible}
+#sleepStage .story-dialogue.story-result{position:relative;inset:auto;transform:none;max-height:80vh;width:100%;background:transparent;padding:0}
+#sleepStage .story-panel{max-height:75vh;overflow:auto;width:min(var(--dialogue-width,560px),100%)}
