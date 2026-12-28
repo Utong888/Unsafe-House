@@ -1,5 +1,5 @@
 // Runtime opening states: independent of furniture/editor configuration.
-const openings=[...MAP.doors.map(([name,...segment],i)=>({id:['frontDoor','backDoor'][i],name,segment,kind:'door',open:false})),...MAP.windows.map(([name,...segment],i)=>({id:['livingWindow','bedroomWindow'][i],name,segment,kind:'window',open:false}))];
+const openings=[...MAP.doors.map(([name,...segment],i)=>({id:['frontDoor','backDoor'][i],name,segment,kind:'door',open:i===1})),...MAP.windows.map(([name,...segment],i)=>({id:['livingWindow','bedroomWindow'][i],name,segment,kind:'window',open:true}))];
 // A fixed collection of exterior wall runs; movable openings cut these runs.
 // Interior passages remain unchanged.
 const openingWalls=[
@@ -45,7 +45,7 @@ function openingSpriteCorners(o,state){const m=openingMetrics(o,state),p=opening
 rebuildOpeningWalls();
 function openingDistance(o,x=player.x,y=player.y){const [a,b,c,d]=o.segment;return Math.hypot(x-Math.max(Math.min(a,c),Math.min(Math.max(a,c),x)),y-Math.max(Math.min(b,d),Math.min(Math.max(b,d),y)))}
 function openingObstacles(){return openings.filter(o=>o.kind==='window'||!o.open).map(openingCollider)}
-function resetOpenings(){for(const o of openings)o.open=false;refreshObstacles();staticKey=groundKey='';forceGameDraw=true}
+function resetOpenings(frontOpen=false){for(const o of openings)o.open=o.id!=='frontDoor'||frontOpen;refreshObstacles();staticKey=groundKey='';forceGameDraw=true}
 function changeOpening(o){if(!o||openingDistance(o)>o.config.range)return false;if(o.kind==='door'&&o.open&&openingDistance(o)<R+o.config.thickness/2+1){$('hint').textContent='请先离开门洞，再关门。';return false}o.open=!o.open;refreshObstacles();staticKey=groundKey='';forceGameDraw=true;$('hint').textContent=o.name+'：'+(o.open?'已打开':'已关闭');return true}
 function wallVisualHeight(s){return flat?0:(s[1]===s[3]&&s[1]>200?15:26)}
 function drawWall(s,height=wallVisualHeight(s)){const [x,y,w,h]=segmentRect(s,9),z=flat?0:height;if(whitebox){box(x,y,w,h,z);return}

@@ -42,7 +42,8 @@ for(const [id,title] of [[SAFETY_PROP_ASSETS.scissors,'夜间 · 剪刀俯视素
 const SAFETY_POINT_DEFAULTS=[
  {id:'mailbox',name:'邮箱',x:733,y:114,range:44,text:'邮箱里有一个家庭报警器。',empty:'邮箱里什么也没有。',taken:'报警器已经拿走了。'},
  {id:'alarm',name:'报警器安装位置',x:669,y:319,range:33,z:17,w:21,h:27,text:'报警器装好了。',empty:'这面墙没什么特别的。',taken:'报警器已经安装好了。'},
- {id:'scissors',name:'茶几上的剪刀',x:534,y:219,range:52,z:20,w:24,h:17,text:'还是把这些东西收起来比较好。',taken:'剪刀已经收好了。'},
+ {id:'scissors',name:'茶几上的剪刀',x:534,y:219,range:52,z:20,w:24,h:17,text:'就先放在卧室吧。',taken:'已经带回卧室了。'},
+ {id:'scissorsKitchen',name:'厨房里的剪刀',x:628,y:410,range:48,z:30,w:24,h:17,text:'放回厨房吧。'},
  {id:'bed',name:'床',x:310,y:320,range:36,text:''},
  {id:'tv',name:'电视机',x:502,y:110,range:43,text:'这么晚了，电视节目也结束了。'},
  {id:'sofa',name:'沙发',x:470,y:225,range:37,text:'还是回卧室睡吧。'},
@@ -57,10 +58,11 @@ function defaultSafetyConfig(){return {hint:SAFETY_HINT,seconds:3,points:SAFETY_
 function loadSafetyConfig(raw){
  const d=defaultSafetyConfig(),num=(v,f,min,max)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):f,text=(v,f)=>typeof v==='string'?v.slice(0,600):f;
  d.hint=text(raw?.hint,d.hint);d.seconds=num(raw?.seconds,d.seconds,1,20);
- d.points=d.points.map(p=>{const a=Array.isArray(raw?.points)?raw.points.find(q=>q?.id===p.id):null;if(!a)return p;const b={...p,x:num(a.x,p.x,40,940),y:num(a.y,p.y,40,610),range:num(a.range,p.range,8,150),enabled:['mailbox','alarm','scissors','bed'].includes(p.id)?true:a.enabled!==false};for(const k of ['text','empty','taken'])if(k in p)b[k]=text(a[k],p[k]);for(const [k,min,max] of [['z',0,150],['w',3,150],['h',3,150]])if(k in p)b[k]=num(a[k],p[k],min,max);return b});
+ d.points=d.points.map(p=>{const a=Array.isArray(raw?.points)?raw.points.find(q=>q?.id===p.id):null;if(!a)return p;const b={...p,x:num(a.x,p.x,40,940),y:num(a.y,p.y,40,610),range:num(a.range,p.range,8,150),enabled:['mailbox','alarm','scissors','scissorsKitchen','bed'].includes(p.id)?true:a.enabled!==false};for(const k of ['text','empty','taken'])if(k in p)b[k]=text(a[k],p[k]);for(const [k,min,max] of [['z',0,150],['w',3,150],['h',3,150]])if(k in p)b[k]=num(a[k],p[k],min,max);if(p.id==='scissors'&&b.text==='还是把这些东西收起来比较好。')b.text=p.text;return b});
+ if(!Array.isArray(raw?.points)||!raw.points.some(p=>p?.id==='scissorsKitchen')){const a=d.points.find(p=>p.id==='scissors'),b=d.points.find(p=>p.id==='scissorsKitchen');b.w=a.w;b.h=a.h}
  for(const [id,q] of Object.entries(d.openingText)){q.open=text(raw?.openingText?.[id]?.open,q.open);q.closed=text(raw?.openingText?.[id]?.closed,q.closed)}return d;
 }
-function newSafetyState(){return {alarmTaken:false,alarmInstalled:false,scissorsStored:false,dogInitial:null,snapshot:null}}
+function newSafetyState(){return {alarmTaken:false,alarmInstalled:false,scissorsStored:false,scissorsLocation:'table',dogInitial:null,snapshot:null}}
 function defaultMainStoryConfig(){return {skin:{...STORY_SKIN},bubbles:Object.fromEntries(Object.entries(STORY_BUBBLES).map(([id,b])=>[id,{text:b.text,seconds:b.seconds}])),knife:{x:608,y:465,range:38,size:28},visitors:Array.from({length:8},(_,i)=>visitorDefault(i)),safety:defaultSafetyConfig()}}
 let mainStoryConfig=defaultMainStoryConfig();
 function mainStoryData(){return JSON.parse(JSON.stringify(mainStoryConfig))}
@@ -94,7 +96,7 @@ function resetMainStory(){mainStory=newMainStory();hideStoryOverlays();updateMai
 function beginMainStory(mode='game',round=0,continuous=true){
  resetMainStory();mainStory.mode=mode;mainStory.started=true;mainStory.round=Math.max(0,Math.min(7,round));mainStory.continuous=!!continuous;
  if(mode==='visitor'){mainStory.hasKnife=round>0;mainStory.firstDeparture=round>0;startVisitorArrival(mainStory.round)}
- else if(mode==='safety'){mainStory.hasKnife=true;beginSafetyPhase()}
+ else if(mode==='safety'){mainStory.hasKnife=true;resetOpenings(true);beginSafetyPhase()}
  else if(mode==='game'||mode==='search')queueStoryBubble('news');
 }
 function queueStoryBubble(id,done,cfg=null){if(mainStory.seen.has(id))return false;mainStory.seen.add(id);mainStory.queued.push({id,done,cfg});return true}
@@ -204,6 +206,7 @@ function storyInteract(){
  return false
 }
 function mainStoryPrompt(){if(mainStory.phase==='safety')return nearestSafetyTarget()?.id==='bed'?'E · 与床交互':'';if(mainStory.phase==='knocking'){const o=openings.find(o=>o.id==='frontDoor');if(o&&openingDistance(o)<=o.config.range)return 'E · 开门接待访客'}if(mainStory.phase==='knife'){const k=mainStoryConfig.knife;if(Math.hypot(player.x-k.x,player.y-k.y)<=k.range)return 'E · 拿起小刀'}return ''}
+function shouldCloseVisitorDoor(round,result){return round!==7||result!=='safe'}
 async function openVisitorDialog(round=0,preview=false){
  const d=$('searchDialog'),stage=$('searchStage'),close=$('searchClose');if(d.open||searchTransitionBusy)return;
  searchTransitionBusy=true;const wasRunning=running;running=false;keys.clear();hideStoryOverlays();if(!preview)mainStory.phase='visiting';updateMainStoryHUD();const v=mainStoryConfig.visitors[round];let page=0,phase='intro',locked=false,closed=false,appearance=1,renderedAppearance=0,chosen=null,gameOutcome=null,result=null,rewardAvailable=false,rewardPlayed=false,guessGame=null;
@@ -228,7 +231,7 @@ async function openVisitorDialog(round=0,preview=false){
  function choose(action){if(phase!=='choice'||locked||closed)return;if(action==='play'){guessGame=createNumberGame();phase='game';render();return}if(action==='give'&&!preview){if(candyCount<=0)return;candyCount--;updateCandyCount()}chosen=action;result=visitorRule(round,action);rewardAvailable=preview?round===6&&action==='give':recordVisitorChoice(round,action);phase=action;page=0;const target=v[action+'Appearance'];if(target)appearance=target;
   render()}
 
- async function finish(restart=false){if(closed)return;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);if(!preview)closeVisitorFrontDoor();d.close();d.classList.remove('search-black');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
+ async function finish(restart=false){if(closed)return;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);if(!preview&&shouldCloseVisitorDoor(round,result))closeVisitorFrontDoor();d.close();d.classList.remove('search-black');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
   if(!preview&&restart){const mode=mainStory.mode,wasContinuous=mainStory.continuous;if(mode==='visitor'&&typeof setModuleTest==='function'){setDev(true);setModuleTest('visitor',testDogState,null,round,wasContinuous,testPriorGood)}else{resetSearchProgress();player={...MAP.spawn};resetOpenings();beginMainStory('game')}return}
   if(!preview){leaveVisitor(chosen==='stab'&&visitorIsMonster(round));queueVisitorThoughts(round,chosen||phase,gameOutcome);if(round===0&&!mainStory.firstDeparture){mainStory.firstDeparture=true;mainStory.phase='knife';queueStoryBubble('knife');$('hint').textContent='第一位访客已离开。前往厨房寻找小刀。'}else scheduleNextVisitor(round);updateMainStoryHUD()}updateSearchPrompt()
  }
@@ -279,7 +282,7 @@ function nearestSafetyTarget(){
  for(const o of openings){const distance=openingDistance(o);if(distance<=o.config.range)candidates.push({id:o.id,kind:'opening',distance,opening:o})}
  const dog=searchPoints.find(p=>p.id==='doghouse');
  if(dog?.enabled){const distance=searchDistance(dog);if(distance<=dog.range)candidates.push({id:'doghouse',kind:'dog',distance,point:dog})}
- for(const p of mainStoryConfig.safety.points){const distance=Math.hypot(player.x-p.x,player.y-p.y);if(p.enabled&&distance<=p.range)candidates.push({id:p.id,kind:'point',point:p,distance})}
+ for(const p of mainStoryConfig.safety.points){if(p.id==='scissors'&&mainStory.safety.scissorsLocation!=='table'||p.id==='scissorsKitchen'&&mainStory.safety.scissorsLocation!=='kitchen')continue;const distance=Math.hypot(player.x-p.x,player.y-p.y);if(p.enabled&&distance<=p.range)candidates.push({id:p.id,kind:'point',point:p,distance})}
  return candidates.sort((a,b)=>a.distance-b.distance)[0];
 }
 function nearSafetyBed(){return nearestSafetyTarget()?.id==='bed'}
@@ -288,7 +291,7 @@ function showSafetyBubble(text){
  const cfg={text,seconds:mainStoryConfig.safety.seconds,anchor:'player'};
  mainStory.active={id:'safety-interaction',cfg,remaining:cfg.seconds*1000};
 }
-function safetySnapshot(){const s=mainStory.safety;return {openings:Object.fromEntries(openings.map(o=>[o.id,!o.open])),dogReady:dogStory.status==='fed',alarmEligible:mainStory.clues.alarm,alarmTaken:s.alarmTaken,alarmInstalled:s.alarmInstalled,scissorsStored:s.scissorsStored,alarmReady:s.alarmInstalled&&s.scissorsStored}}
+function safetySnapshot(){const s=mainStory.safety;return {openings:Object.fromEntries(openings.map(o=>[o.id,!o.open])),dogReady:dogStory.status==='fed',alarmEligible:mainStory.clues.alarm,alarmTaken:s.alarmTaken,alarmInstalled:s.alarmInstalled,scissorsStored:s.scissorsStored,scissorsLocation:s.scissorsLocation,alarmReady:s.alarmInstalled&&s.scissorsStored}}
 function interactSafety(){
  const t=nearestSafetyTarget();if(!t){$('hint').textContent=safetyHint();return true}
  if(t.kind==='opening'){if(changeOpening(t.opening))showSafetyBubble(mainStoryConfig.safety.openingText[t.id][t.opening.open?'open':'closed']);return true}
@@ -303,41 +306,41 @@ function interactSafety(){
   if(s.alarmInstalled)showSafetyBubble(p.taken);
   else if(s.alarmTaken){s.alarmInstalled=true;showSafetyBubble(p.text);updateMainStoryHUD()}
   else showSafetyBubble(p.empty);
- }else if(p.id==='scissors'){
-  if(s.scissorsStored)showSafetyBubble(p.taken);
-  else openScissorsConfirmation(p);
+ }else if(p.id==='scissors'||p.id==='scissorsKitchen'){
+  openScissorsConfirmation(p);
  }else showSafetyBubble(p.text);
  return true;
 }
 // Separate visual layer from the interaction ranges; works in Canvas and GPU modes.
 function paintSafetyProps(){
  const root=$('safetyProps');if(!root)return;
- const visible=running&&!searchTransitionBusy&&!document.hidden;
+ const visible=(running||$('sleepDialog')?.open)&&!searchTransitionBusy&&!document.hidden;
  root.hidden=!visible;if(!visible)return;
  const s=mainStory.safety,items=[['scissors',!s.scissorsStored],['alarm',s.alarmInstalled]];
  const view=window.gpuActive?$('gpuMap'):canvas,scale=(view||canvas).getBoundingClientRect().width/1120;
  for(const [id,show] of items){
-  const node=$('safetyProp-'+id),p=safetyPoint(id);node.hidden=!show;if(!show)continue;
+  const node=$('safetyProp-'+id),p=safetyPoint(id==='scissors'&&s.scissorsLocation==='kitchen'?'scissorsKitchen':id);node.hidden=!show;if(!show)continue;
   const url=overrides[SAFETY_PROP_ASSETS[id]]||'';
   if(node.dataset.art!==url){node.dataset.art=url;node.replaceChildren();if(url){const im=document.createElement('img');im.src=url;im.alt='';node.append(im)}else{node.textContent=id==='scissors'?'✂':'▣';}}
   node.style.width=p.w*scale+'px';node.style.height=p.h*scale+'px';node.style.fontSize=Math.min(p.w,p.h)*scale+'px';placeStoryElement(node,project(p.x,p.y,flat?0:p.z))
  }
+ const hint=$('safetyAlarmHint'),alarm=safetyPoint('alarm');if(hint){hint.hidden=!(mainStory.phase==='safety'&&s.alarmTaken&&!s.alarmInstalled);if(!hint.hidden){const size=15*scale;hint.style.width=size+'px';hint.style.height=size+'px';placeStoryElement(hint,project(alarm.x,alarm.y,flat?0:alarm.z))}}
  const inventory=$('alarmHUD');if(inventory){inventory.hidden=!s.alarmTaken||s.alarmInstalled;const img=inventory.querySelector('img'),url=overrides[SAFETY_PROP_ASSETS.inventory]||'';img.hidden=!url;if(url&&img.getAttribute('src')!==url)img.src=url}
 }
 function safetyModal(node,handlers,afterClose){
  const d=$('sleepDialog');if(!d||d.open||searchTransitionBusy||!running)return;
- const wasRunning=running;running=false;keys.clear();hideStoryOverlays();$('safetyProps').hidden=true;
+ const wasRunning=running;running=false;keys.clear();hideStoryOverlays();
  const stage=$('sleepStage');let closed=false;
  function close(){if(closed)return;closed=true;d.close();running=wasRunning;keys.clear();$('hint').textContent=safetyHint();updateMainStoryHUD();afterClose?.()}
  d.oncancel=e=>{e.preventDefault();close()};d.onclose=()=>{if(!closed){closed=true;running=wasRunning;keys.clear();afterClose?.()}};
- stage.replaceChildren();renderStoryDialogue(stage,node,handlers(close,stage),{result:true});d.showModal();
+ stage.replaceChildren();renderStoryDialogue(stage,node,handlers(close,stage));d.showModal();
 }
 function openScissorsConfirmation(p){
- safetyModal('safety.scissors',close=>({store:()=>{mainStory.safety.scissorsStored=true;close();showSafetyBubble(p.text)},leave:close}));
+ safetyModal('safety.scissors',close=>({bedroom:()=>{mainStory.safety.scissorsStored=true;mainStory.safety.scissorsLocation='bedroom';close();showSafetyBubble(safetyPoint('scissors').text)},kitchen:()=>{mainStory.safety.scissorsStored=false;mainStory.safety.scissorsLocation='kitchen';close();showSafetyBubble(safetyPoint('scissorsKitchen').text)}}));
 }
 function openSleepConfirmation(){
  safetyModal('safety.sleep',(close,stage)=>({yes:()=>{
    mainStory.safety.snapshot=safetySnapshot();mainStory.phase='sleep-pending';updateMainStoryHUD();stage.replaceChildren();
-   renderStoryDialogue(stage,'safety.pending',{back:close},{result:true});
+   renderStoryDialogue(stage,'safety.pending',{back:close});
  },no:close}),()=>{mainStory.phase='safety';mainStory.safety.snapshot=null;updateMainStoryHUD()});
 }

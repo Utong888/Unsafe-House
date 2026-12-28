@@ -102,7 +102,7 @@ function safetyEditorPanel(){
   for(const p of cfg.points)drawRange(p.x,p.y,p.range,p===point,p.enabled);
   if(dog)drawRange(dog.x,dog.y,dog.range,safetyEditorSelection==='doghouse',dog.enabled);
   for(const o of openings){const [a,b,c,d]=o.segment;ctx.beginPath();ctx.moveTo(...project(a,b));ctx.lineTo(...project(c,d));ctx.strokeStyle=o===opening?'#f4ce77':'#d8d6c180';ctx.lineWidth=o.config.range*2;ctx.globalAlpha=.15;ctx.lineCap='round';ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=o===opening?4:2;ctx.stroke()}
-  for(const id of ['scissors','alarm']){const p=safetyPoint(id),a=project(p.x,p.y,flat?0:p.z),im=materials[SAFETY_PROP_ASSETS[id]];if(im&&overrides[SAFETY_PROP_ASSETS[id]])ctx.drawImage(im,a[0]-p.w/2,a[1]-p.h/2,p.w,p.h);else{ctx.font=p.h+'px system-ui';ctx.fillStyle='#b2a995';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(id==='scissors'?'✂':'▣',...a)}}
+  for(const id of ['scissors','scissorsKitchen','alarm']){const p=safetyPoint(id),asset=SAFETY_PROP_ASSETS[id==='scissorsKitchen'?'scissors':id],a=project(p.x,p.y,flat?0:p.z),im=materials[asset];if(im&&overrides[asset])ctx.drawImage(im,a[0]-p.w/2,a[1]-p.h/2,p.w,p.h);else{ctx.font=p.h+'px system-ui';ctx.fillStyle='#b2a995';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(id!=='alarm'?'✂':'▣',...a)}}
   ctx.restore();preview.src=canvas.toDataURL();
  }
  if(point){
@@ -114,9 +114,9 @@ function safetyEditorPanel(){
    point.x=Math.max(40,Math.min(940,Math.round(lx-75)));point.y=Math.max(40,Math.min(610,Math.round((ly-65)/(flat?.98:.88))));
    numeric.x.value=point.x;numeric.y.value=point.y;dirty();refreshMap()
   };
-  if(!['mailbox','alarm','scissors','bed'].includes(point.id)){const l=el('label','',root),check=el('input',undefined,l);check.type='checkbox';check.checked=point.enabled;l.append(document.createTextNode(' 启用此非关键交互'));check.onchange=()=>{point.enabled=check.checked;dirty();refreshMap()}}
+  if(!['mailbox','alarm','scissors','scissorsKitchen','bed'].includes(point.id)){const l=el('label','',root),check=el('input',undefined,l);check.type='checkbox';check.checked=point.enabled;l.append(document.createTextNode(' 启用此非关键交互'));check.onchange=()=>{point.enabled=check.checked;dirty();refreshMap()}}
   for(const [k,label] of [['text','正常交互气泡'],['empty','未获得资格 / 未携带道具时'],['taken','已经完成时']])if(k in point&&point.id!=='bed')area(root,label,point[k],v=>point[k]=v);
-  if(point.id==='bed'||point.id==='scissors')button('编辑弹窗文字及选项（全局剧情）',dialoguePanel,root);
+  if(point.id==='bed'||point.id==='scissors'||point.id==='scissorsKitchen')button('编辑弹窗文字及选项（全局剧情）',dialoguePanel,root);
  }else if(opening){
   el('p','门窗使用原有真实开口位置和交互范围，避免出现两套不一致的点位。');
   button('打开门窗编辑器（位置、范围、美术）',openingPanel,root);

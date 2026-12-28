@@ -1,6 +1,6 @@
 // Shared dialogue content + one global skin. All narrative choices use this renderer.
 const DIALOGUE_DEFAULTS={
- 'safety.scissors':{name:'夜间 · 收好剪刀',title:'剪刀怎么还放在这里……',body:'',choices:{store:'收好剪刀',leave:'不管它'}},
+ 'safety.scissors':{name:'夜间 · 剪刀位置选择',title:'这把剪刀……',body:'',choices:{bedroom:'带回卧室',kitchen:'放回厨房'}},
  'safety.sleep':{name:'夜间 · 上床确认',title:'要上床睡觉吗？',body:'如果还有事情没做完，可以再检查一下。',choices:{yes:'上床睡觉',no:'再检查一下'}},
  'safety.pending':{name:'夜间 · 睡眠问询占位',title:'睡眠问询',body:'已进入睡眠流程。具体问询与完整结算规则待接入。',choices:{back:'返回安全检查'}},
 
@@ -27,7 +27,7 @@ function loadDialogue(raw){
  const skin={...DIALOGUE_SKIN},text={};
  const ranges=DIALOGUE_LAYOUT_RANGES;
  for(const [k,v] of Object.entries(raw?.skin||{})){if(ranges[k]&&Number.isFinite(v))skin[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));else if(typeof DIALOGUE_SKIN[k]==='string'&&typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))skin[k]=v;}
- for(const [id,d] of Object.entries(DIALOGUE_DEFAULTS)){let o=raw?.text?.[id];if(!o||typeof o!=='object')continue;let t={};for(const k of ['title','body','caption'])if(typeof o[k]==='string'&&Object.hasOwn(d,k))t[k]=o[k].slice(0,800);t.choices={};for(const k of Object.keys(d.choices))if(typeof o.choices?.[k]==='string'&&o.choices[k].trim())t.choices[k]=o.choices[k].slice(0,100);text[id]=t;}
+ for(const [id,d] of Object.entries(DIALOGUE_DEFAULTS)){let o=raw?.text?.[id];if(!o||typeof o!=='object')continue;let t={};for(const k of ['title','body','caption'])if(typeof o[k]==='string'&&Object.hasOwn(d,k))t[k]=o[k].slice(0,800);if(id==='safety.scissors'&&t.title==='剪刀怎么还放在这里……')delete t.title;t.choices={};for(const k of Object.keys(d.choices))if(typeof o.choices?.[k]==='string'&&o.choices[k].trim())t.choices[k]=o.choices[k].slice(0,100);text[id]=t;}
  const layouts={};for(const [id,rawLayout] of Object.entries(raw?.layouts||{})){if(!Object.hasOwn(DIALOGUE_DEFAULTS,id)||!rawLayout||typeof rawLayout!=='object')continue;const l={};for(const [k,v] of Object.entries(rawLayout))if(ranges[k]&&Number.isFinite(v))l[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));layouts[id]=l;}const dogEffects={...DOG_EFFECT_DEFAULTS};for(const [k,min,max] of [['seconds',2,60],['fadeMs',0,1000],['barHeight',3,24],['dangerOpacity',0,100]])if(Number.isFinite(raw?.dogEffects?.[k]))dogEffects[k]=Math.min(max,Math.max(min,raw.dogEffects[k]));for(const k of ['barColor','dangerColor'])if(/^#[0-9a-f]{6}$/i.test(raw?.dogEffects?.[k]||''))dogEffects[k]=raw.dogEffects[k];dialogueConfig={skin,text,layouts,dogEffects};
 }
 function dialogueText(id){const d=DIALOGUE_DEFAULTS[id]||{title:'',body:'',choices:{}};const o=dialogueConfig.text[id]||{};return {...d,...o,choices:{...d.choices,...o.choices}}}

@@ -153,3 +153,14 @@
 #alarmHUD{color:#d9c8a5;display:inline-flex;gap:4px;align-items:center}
 #alarmHUD img{width:20px;height:20px;object-fit:contain}
 .safety-map-preview{width:100%;height:auto;max-height:440px;object-fit:contain;cursor:crosshair}
+
+/* Same dialogue layout as visitor close-ups, but laid over the current house. */
+#sleepDialog{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}
+#sleepDialog[open]{display:flex;align-items:center;justify-content:center}
+#sleepDialog::backdrop{background:#0005}
+#sleepStage{position:relative;width:min(100vw,160dvh);aspect-ratio:16/10;flex:none}
+#sleepStage .story-panel{max-height:none;width:auto;overflow:hidden}
+#safetyAlarmHint{position:absolute;border-radius:50%;transform:translate(-50%,-50%);background:#fff6d7;box-shadow:0 0 8px 3px #fff6d7aa,0 0 22px 8px #ffe9ad55;animation:safety-install-pulse 1.8s ease-in-out infinite}
+#safetyAlarmHint[hidden]{display:none!important}
+@keyframes safety-install-pulse{0%,100%{opacity:.65}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#safetyAlarmHint{animation:none}}
