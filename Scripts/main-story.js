@@ -62,7 +62,7 @@ function loadSafetyConfig(raw){
  if(!Array.isArray(raw?.points)||!raw.points.some(p=>p?.id==='scissorsKitchen')){const a=d.points.find(p=>p.id==='scissors'),b=d.points.find(p=>p.id==='scissorsKitchen');b.w=a.w;b.h=a.h}
  for(const [id,q] of Object.entries(d.openingText)){q.open=text(raw?.openingText?.[id]?.open,q.open);q.closed=text(raw?.openingText?.[id]?.closed,q.closed)}return d;
 }
-function newSafetyState(){return {alarmTaken:false,alarmInstalled:false,scissorsStored:false,scissorsLocation:'table',dogInitial:null,snapshot:null}}
+function newSafetyState(){return {alarmTaken:false,alarmInstalled:false,scissorsStored:false,scissorsLocation:'table',dogInitial:null,snapshot:null,review:null}}
 function defaultMainStoryConfig(){return {skin:{...STORY_SKIN},bubbles:Object.fromEntries(Object.entries(STORY_BUBBLES).map(([id,b])=>[id,{text:b.text,seconds:b.seconds}])),knife:{x:608,y:465,range:38,size:28},visitors:Array.from({length:8},(_,i)=>visitorDefault(i)),safety:defaultSafetyConfig()}}
 let mainStoryConfig=defaultMainStoryConfig();
 function mainStoryData(){return JSON.parse(JSON.stringify(mainStoryConfig))}
@@ -292,6 +292,38 @@ function showSafetyBubble(text){
  mainStory.active={id:'safety-interaction',cfg,remaining:cfg.seconds*1000};
 }
 function safetySnapshot(){const s=mainStory.safety;return {openings:Object.fromEntries(openings.map(o=>[o.id,!o.open])),dogReady:dogStory.status==='fed',alarmEligible:mainStory.clues.alarm,alarmTaken:s.alarmTaken,alarmInstalled:s.alarmInstalled,scissorsStored:s.scissorsStored,scissorsLocation:s.scissorsLocation,alarmReady:s.alarmInstalled&&s.scissorsStored}}
+// The order is part of the ending logic; answers are narrative only.
+const SLEEP_CHECKS=[
+ {id:'frontDoor',passed:s=>s.openings.frontDoor===true},
+ {id:'backDoor',passed:s=>s.openings.backDoor===true},
+ {id:'livingWindow',passed:s=>s.openings.livingWindow===true},
+ {id:'bedroomWindow',passed:s=>s.openings.bedroomWindow===true},
+ {id:'dog',passed:s=>s.dogReady===true},
+ {id:'alarm',passed:s=>s.alarmInstalled===true},
+ {id:'scissors',passed:s=>s.scissorsStored===true}
+];
+function newSleepReview(snapshot){
+ const checks=SLEEP_CHECKS.map(c=>({id:c.id,passed:c.passed(snapshot)}));
+ return {checks,index:0,answers:[],finished:false,firstFailure:null,outcome:null};
+}
+function answerSleepReview(review,answer){
+ if(review.finished||!['yes','no'].includes(answer))return;
+ const check=review.checks[review.index];
+ review.answers.push({id:check.id,answer});
+ if(!check.passed){review.firstFailure=check.id;review.finished=true;review.outcome='failure';return}
+ review.index++;
+ if(review.index===review.checks.length){review.finished=true;review.outcome='passed'}
+}
+function renderSleepReview(stage,review,close){
+ stage.replaceChildren();
+ if(review.finished){renderStoryDialogue(stage,'safety.review.complete',{back:close});return}
+ const index=review.index;
+ const answer=value=>{
+  if(review.finished||review.index!==index)return;
+  answerSleepReview(review,value);renderSleepReview(stage,review,close);
+ };
+ renderStoryDialogue(stage,'safety.check.'+review.checks[index].id,{yes:()=>answer('yes'),no:()=>answer('no')});
+}
 function interactSafety(){
  const t=nearestSafetyTarget();if(!t){$('hint').textContent=safetyHint();return true}
  if(t.kind==='opening'){if(changeOpening(t.opening))showSafetyBubble(mainStoryConfig.safety.openingText[t.id][t.opening.open?'open':'closed']);return true}
@@ -331,8 +363,8 @@ function safetyModal(node,handlers,afterClose){
  const d=$('sleepDialog');if(!d||d.open||searchTransitionBusy||!running)return;
  const wasRunning=running;running=false;keys.clear();hideStoryOverlays();
  const stage=$('sleepStage');let closed=false;
- function close(){if(closed)return;closed=true;d.close();running=wasRunning;keys.clear();$('hint').textContent=safetyHint();updateMainStoryHUD();afterClose?.()}
- d.oncancel=e=>{e.preventDefault();close()};d.onclose=()=>{if(!closed){closed=true;running=wasRunning;keys.clear();afterClose?.()}};
+ function close(){if(closed)return;closed=true;d.classList.remove('sleep-review');d.close();running=wasRunning;keys.clear();$('hint').textContent=safetyHint();updateMainStoryHUD();afterClose?.()}
+ d.classList.remove('sleep-review');d.oncancel=e=>{e.preventDefault();if(!$('sleepDialog').classList.contains('sleep-review'))close()};d.onclose=()=>{d.classList.remove('sleep-review');if(!closed){closed=true;running=wasRunning;keys.clear();afterClose?.()}};
  stage.replaceChildren();renderStoryDialogue(stage,node,handlers(close,stage));d.showModal();
 }
 function openScissorsConfirmation(p){
@@ -340,7 +372,10 @@ function openScissorsConfirmation(p){
 }
 function openSleepConfirmation(){
  safetyModal('safety.sleep',(close,stage)=>({yes:()=>{
-   mainStory.safety.snapshot=safetySnapshot();mainStory.phase='sleep-pending';updateMainStoryHUD();stage.replaceChildren();
-   renderStoryDialogue(stage,'safety.pending',{back:close});
- },no:close}),()=>{mainStory.phase='safety';mainStory.safety.snapshot=null;updateMainStoryHUD()});
+   mainStory.safety.snapshot=safetySnapshot();
+   mainStory.safety.review=newSleepReview(mainStory.safety.snapshot);
+   mainStory.phase='sleep-pending';updateMainStoryHUD();
+   $('sleepDialog').classList.add('sleep-review');
+   renderSleepReview(stage,mainStory.safety.review,close);
+ },no:close}),()=>{mainStory.phase='safety';mainStory.safety.snapshot=null;mainStory.safety.review=null;updateMainStoryHUD()});
 }
