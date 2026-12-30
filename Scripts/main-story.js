@@ -156,7 +156,7 @@ function onStorySearchReturn(p){
 }
 function storyOverlay(){let root=document.getElementById('storyOverlay');if(root)return root;root=document.createElement('div');root.id='storyOverlay';root.innerHTML='<div id="storyBubble" role="status" aria-live="polite" hidden></div><div id="storyKnife" hidden><img alt=""><span>✦</span></div>';$('game').append(root);return root}
 function hideStoryOverlays(){const root=document.getElementById('storyOverlay');if(root)root.hidden=true}
-function updateMainStoryHUD(){const clock=$('houseClock');if(clock)clock.textContent=['safety','sleep-pending'].includes(mainStory.phase)?'23:00':mainStory.phase==='search'||mainStory.phase==='search-complete'?'17:00':mainStoryConfig.visitors[mainStory.round].time;const el=document.getElementById('knifeHUD');if(el){el.hidden=!mainStory.hasKnife;el.textContent=mainStory.hasKnife?'小刀 ✓':''}const phase=document.getElementById('mainPhase');if(phase){const v=mainStoryConfig.visitors[mainStory.round];const stage=({'sleep-pending':'睡眠问询',arriving:'访客正在走来',knocking:'访客到访',visiting:'访客对话',knife:'寻找小刀',waiting:'等待访客',ended:'本局结束',ready:mainStory.mode==='visitor'&&!mainStory.continuous?'单轮测试完成':'下一轮未启用','search-complete':'搜寻完成'})[mainStory.phase];phase.textContent=mainStory.phase==='safety'?'23:00 · 安全检查':mainStory.phase==='sleep-pending'?'23:00 · 睡眠问询':stage?(mainStory.phase==='search-complete'?stage:v.time+' · 第 '+(mainStory.round+1)+'/8 轮 · '+stage):'';const dogHUD=document.getElementById('dogPhase');if(dogHUD)dogHUD.hidden=mainStory.phase==='safety'||!!stage&&mainStory.phase!=='search-complete'}}
+function updateMainStoryHUD(){const clock=$('houseClock');if(clock)clock.textContent=['safety','sleep-pending','night-ending'].includes(mainStory.phase)?'23:00':mainStory.phase==='search'||mainStory.phase==='search-complete'?'17:00':mainStoryConfig.visitors[mainStory.round].time;const el=document.getElementById('knifeHUD');if(el){el.hidden=!mainStory.hasKnife;el.textContent=mainStory.hasKnife?'小刀 ✓':''}const phase=document.getElementById('mainPhase');if(phase){const v=mainStoryConfig.visitors[mainStory.round];const stage=({'sleep-pending':'睡眠问询','night-ending':'夜间结局',arriving:'访客正在走来',knocking:'访客到访',visiting:'访客对话',knife:'寻找小刀',waiting:'等待访客',ended:'本局结束',ready:mainStory.mode==='visitor'&&!mainStory.continuous?'单轮测试完成':'下一轮未启用','search-complete':'搜寻完成'})[mainStory.phase];phase.textContent=mainStory.phase==='safety'?'23:00 · 安全检查':mainStory.phase==='sleep-pending'?'23:00 · 睡眠问询':mainStory.phase==='night-ending'?'23:00 · 夜间结局':stage?(mainStory.phase==='search-complete'?stage:v.time+' · 第 '+(mainStory.round+1)+'/8 轮 · '+stage):'';const dogHUD=document.getElementById('dogPhase');if(dogHUD)dogHUD.hidden=mainStory.phase==='safety'||!!stage&&mainStory.phase!=='search-complete'}}
 function anchorStory(kind){if(kind==='visitor'){const a=mainStory.visitorActor;if(a)return project(a.x,a.y,flat?0:31+visitorBounce(a));kind='door'}if(kind==='player')return project(player.x,player.y,flat?0:32);if(kind==='tv'){const o=MAP.objects[1];return project(o[1]+o[3]/2,o[2],flat?0:o[5])}if(kind==='door'){const o=openings.find(x=>x.id==='frontDoor');return project((o.segment[0]+o.segment[2])/2,(o.segment[1]+o.segment[3])/2,flat?0:26)}return [0,0]}
 function placeStoryElement(el,coord,offset=0){const view=window.gpuActive?document.getElementById('gpuMap'):canvas,vr=(view||canvas).getBoundingClientRect(),gr=$('game').getBoundingClientRect();const x=vr.left-gr.left+coord[0]*vr.width/1120,y=vr.top-gr.top+(coord[1]-offset)*vr.height/720;el.style.left=x+'px';el.style.top=y+'px'}
 function paintStoryBubble(id,cfg=mainStoryConfig.bubbles[id]){const b=$('storyBubble'),s=mainStoryConfig.skin,kind=cfg?.anchor||STORY_BUBBLES[id]?.anchor||'player'; if(!cfg?.text.trim()){b.hidden=true;return}b.hidden=false;b.dataset.kind=kind; if(b.textContent!==cfg.text)b.textContent=cfg.text;
@@ -316,7 +316,7 @@ function answerSleepReview(review,answer){
 }
 function renderSleepReview(stage,review,close){
  stage.replaceChildren();
- if(review.finished){renderStoryDialogue(stage,'safety.review.complete',{back:close});return}
+ if(review.finished){startNightEnding(stage,mainStory.safety.snapshot,close);return}
  const index=review.index;
  const answer=value=>{
   if(review.finished||review.index!==index)return;
@@ -363,8 +363,8 @@ function safetyModal(node,handlers,afterClose){
  const d=$('sleepDialog');if(!d||d.open||searchTransitionBusy||!running)return;
  const wasRunning=running;running=false;keys.clear();hideStoryOverlays();
  const stage=$('sleepStage');let closed=false;
- function close(){if(closed)return;closed=true;d.classList.remove('sleep-review');d.close();running=wasRunning;keys.clear();$('hint').textContent=safetyHint();updateMainStoryHUD();afterClose?.()}
- d.classList.remove('sleep-review');d.oncancel=e=>{e.preventDefault();if(!$('sleepDialog').classList.contains('sleep-review'))close()};d.onclose=()=>{d.classList.remove('sleep-review');if(!closed){closed=true;running=wasRunning;keys.clear();afterClose?.()}};
+ function close(){if(closed)return;closed=true;d.classList.remove('sleep-review','night-ending');d.close();running=wasRunning;keys.clear();$('hint').textContent=safetyHint();updateMainStoryHUD();afterClose?.()}
+ d.classList.remove('sleep-review');d.oncancel=e=>{e.preventDefault();if(!$('sleepDialog').classList.contains('sleep-review'))close()};d.onclose=()=>{d.classList.remove('sleep-review','night-ending');if(!closed){closed=true;running=wasRunning;keys.clear();afterClose?.()}};
  stage.replaceChildren();renderStoryDialogue(stage,node,handlers(close,stage));d.showModal();
 }
 function openScissorsConfirmation(p){

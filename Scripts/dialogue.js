@@ -1,5 +1,13 @@
 // Shared dialogue content + one global skin. All narrative choices use this renderer.
 const DIALOGUE_DEFAULTS={
+ 'night.front':{name:'夜间结局 · 前门',title:'死亡结局',body:'夜深了。你再也没有醒来。',choices:{restart:'重新开始本局'}},
+ 'night.living':{name:'夜间结局 · 客厅窗户',title:'死亡结局',body:'黑暗中，脚步声越来越近。',choices:{restart:'重新开始本局'}},
+ 'night.bedroom':{name:'夜间结局 · 卧室窗户',title:'死亡结局',body:'你没有等到天亮。',choices:{restart:'重新开始本局'}},
+ 'night.back':{name:'夜间结局 · 厨房后门',title:'死亡结局',body:'屋内响起了陌生的脚步声。',choices:{restart:'重新开始本局'}},
+ 'night.dog':{name:'夜间结局 · 看家犬',title:'死亡结局',body:'后院没有传来任何警告。',choices:{restart:'重新开始本局'}},
+ 'night.alarm':{name:'夜间结局 · 报警器',title:'死亡结局',body:'黑夜中，没有人听见你的呼救。',choices:{restart:'重新开始本局'}},
+ 'night.scissors':{name:'夜间结局 · 剪刀',title:'死亡结局',body:'警报突然消失。黑暗重新归于寂静。',choices:{restart:'重新开始本局'}},
+ 'night.safe':{name:'夜间结局 · 安全结局',title:'生存结局',body:'警报声划破了夜晚。你终于迎来了天亮。',choices:{restart:'重新开始本局'}},
  'safety.scissors':{name:'夜间 · 剪刀位置选择',title:'这把剪刀……',body:'',choices:{bedroom:'带回卧室',kitchen:'放回厨房'}},
  'safety.sleep':{name:'夜间 · 上床确认',title:'要上床睡觉吗？',body:'如果还有事情没做完，可以再检查一下。',choices:{yes:'上床睡觉',no:'再检查一下'}},
  'safety.pending':{name:'夜间 · 睡眠问询占位',title:'睡眠问询',body:'已进入睡眠流程。具体问询与完整结算规则待接入。',choices:{back:'返回安全检查'}},
