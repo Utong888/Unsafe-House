@@ -174,3 +174,29 @@
 .night-film{display:block;width:100%;height:100%;object-fit:contain;transition:filter .9s}
 .night-film.night-finished{filter:brightness(.40)}
 #sleepDialog.night-ending .story-panel{max-height:80dvh;overflow:auto}
+
+/* The opening speech flips below a high anchor, so the map never clips the news. */
+#storyBubble[data-side=below]{transform:translate(-50%,0)}
+#storyBubble[data-side=below]:after{top:auto;bottom:100%;transform:translateY(5px) rotate(45deg);border:0;border-top:1px solid;border-left:1px solid;border-color:inherit}
+#storyBubble[data-kind=player][data-side=below]:after{top:auto;bottom:calc(100% + 4px);transform:none;border:0;box-shadow:2px -9px 0 -1px #d9cbb2}
+#gameCover{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:24px;border:0;border-radius:0;background:radial-gradient(ellipse at 50% 35%,#29231f 0%,#131518 50%,#08090b 100%);color:#f0e3d3}
+#gameCover[open]{display:grid;place-items:center}
+.cover-content{width:min(520px,100%);display:grid;justify-items:center;gap:44px;text-align:center}
+#coverTitle{font-family:Georgia,serif;font-weight:500;font-size:clamp(36px,8vw,76px);letter-spacing:.12em;text-shadow:0 5px 35px #000b}
+.cover-menu{display:grid;width:min(280px,100%);gap:12px}
+.cover-menu button{padding:14px 20px;border:1px solid #655847;background:#211d19;color:#eadbc4;font-size:17px}
+.cover-menu button:hover{background:#49352a}
+#coverStatus{color:#d7a78c;min-height:20px;margin:0;font-size:13px}
+#gameSaves{width:min(720px,94vw);max-height:90dvh;overflow:auto;padding:24px;background:#191917;border:1px solid #776553;border-radius:6px;color:#e8ddca}
+.game-save-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:18px}
+.game-save-header h2{margin:0;font-size:21px}
+#gameSlotList{display:grid;gap:8px}
+.game-slot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#25231f;border:1px solid #51473b;border-radius:4px;min-height:72px}
+.game-slot-info{display:grid;gap:6px;min-width:0}
+.game-slot-info small{color:#b6a995;font-size:12px;overflow-wrap:anywhere}
+.game-slot-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+#gameSaves button{background:#393027;border-color:#685945;color:#efdfc7}
+#gameSaves button:hover:not(:disabled){background:#5b4634}
+#gameSaves button:disabled,.cover-menu button:disabled{opacity:.38;cursor:not-allowed}
+#gameSaveStatus{font-size:13px;color:#e3c28f;min-height:18px;margin:16px 0 8px}
+@media(max-width:560px){.game-slot{flex-direction:column;align-items:stretch}.game-slot-actions{justify-content:flex-start}#gameSaves{padding:14px}}

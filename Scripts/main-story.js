@@ -1,6 +1,8 @@
 // Shared bubbles + opening flow. Persistent configuration and transient run state are isolated.
 const STORY_BUBBLES={
- news:{name:'电视新闻',text:'本台最新消息：近期有一名涉嫌入室连环杀人的在逃犯人出没。请居民锁好门窗，注意安全。',seconds:7,anchor:'tv'},
+ news:{name:'电视新闻 · 第一段',text:'本台最新消息：近期有一名涉嫌入室连环杀人的在逃犯人出没。',seconds:5,anchor:'tv'},
+ news2:{name:'电视新闻 · 第二段',text:'请居民锁好门窗，注意安全。',seconds:4,anchor:'tv'},
+ openingThought:{name:'开场 · 玩家心理',text:'居然发生了这种事……还是先把糖果找齐吧。',seconds:4,anchor:'player'},
  escaped:{name:'狗窝脱身',text:'刚才那究竟是什么东西……还好逃出来了。',seconds:4,anchor:'player'},
  collected:{name:'糖果搜寻完成',text:'糖果终于找齐了……应该可以开始准备接待客人了。',seconds:4,anchor:'player'},
  knock:{name:'访客敲门',text:'咚咚咚！',seconds:3,anchor:'door'},
@@ -66,11 +68,24 @@ function newSafetyState(){return {alarmTaken:false,alarmInstalled:false,scissors
 function defaultMainStoryConfig(){return {skin:{...STORY_SKIN},bubbles:Object.fromEntries(Object.entries(STORY_BUBBLES).map(([id,b])=>[id,{text:b.text,seconds:b.seconds}])),knife:{x:608,y:465,range:38,size:28},visitors:Array.from({length:8},(_,i)=>visitorDefault(i)),safety:defaultSafetyConfig()}}
 let mainStoryConfig=defaultMainStoryConfig();
 function mainStoryData(){return JSON.parse(JSON.stringify(mainStoryConfig))}
+function splitOpeningNews(text){
+ const t=String(text||'').trim();if(!t)return ['', ''];
+ const breaks=[...t.matchAll(/[。！？；!?;]/g)].map(m=>m.index+1).filter(i=>i<t.length);
+ if(!breaks.length)return [t,''];
+ const i=breaks.sort((a,b)=>Math.abs(a-t.length/2)-Math.abs(b-t.length/2))[0];return [t.slice(0,i).trim(),t.slice(i).trim()];
+}
 function loadMainStory(raw){
  const cfg=defaultMainStoryConfig(),num=(v,f,min,max)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):f;
  for(const [k,min,max] of [['width',95,500],['fontSize',10,32],['opacity',10,100],['radius',0,30],['offsetY',-50,80]])cfg.skin[k]=num(raw?.skin?.[k],cfg.skin[k],min,max);
  for(const k of ['background','text','border'])if(/^#[0-9a-f]{6}$/i.test(raw?.skin?.[k]||''))cfg.skin[k]=raw.skin[k];
  for(const [id,b] of Object.entries(cfg.bubbles)){const r=raw?.bubbles?.[id];if(typeof r?.text==='string')b.text=r.text.slice(0,600);b.seconds=num(r?.seconds,b.seconds,1,20)}
+ // Migrate previously authored one-part news without losing the text.
+ if(!raw?.bubbles?.news2&&typeof raw?.bubbles?.news?.text==='string'){
+  const old=raw.bubbles.news.text.trim(),parts=splitOpeningNews(old);
+  if(parts[0])cfg.bubbles.news.text=parts[0];
+  if(parts[1])cfg.bubbles.news2.text=parts[1];
+  if(old===STORY_BUBBLES.news.text+STORY_BUBBLES.news2.text){cfg.bubbles.news.seconds=5;cfg.bubbles.news2.seconds=4}
+ }
  for(const [k,min,max] of [['x',40,940],['y',40,600],['range',12,100],['size',12,90]])cfg.knife[k]=num(raw?.knife?.[k],cfg.knife[k],min,max);
  cfg.safety=loadSafetyConfig(raw?.safety);
  cfg.visitors=cfg.visitors.map((v,i)=>{const r=raw?.visitors?.[i];if(!r||typeof r!=='object')return v;if(i!==0&&typeof r.enabled==='boolean')v.enabled=r.enabled;
@@ -97,8 +112,15 @@ function beginMainStory(mode='game',round=0,continuous=true){
  resetMainStory();mainStory.mode=mode;mainStory.started=true;mainStory.round=Math.max(0,Math.min(7,round));mainStory.continuous=!!continuous;
  if(mode==='visitor'){mainStory.hasKnife=round>0;mainStory.firstDeparture=round>0;startVisitorArrival(mainStory.round)}
  else if(mode==='safety'){mainStory.hasKnife=true;resetOpenings(true);beginSafetyPhase()}
- else if(mode==='game'||mode==='search')queueStoryBubble('news');
+ else if(mode==='game'||mode==='search'){
+  mainStory.phase='intro';invalidateSearchMarkers();updateMainStoryHUD();
+  queueStoryBubble('news');queueStoryBubble('news2');queueStoryBubble('openingThought',finishGameIntro);
+ }
 }
+function finishGameIntro(){
+ if(mainStory.phase!=='intro')return;mainStory.phase='search';invalidateSearchMarkers();updateMainStoryHUD();$('hint').textContent='寻找藏在屋内和院子里的糖果。';
+}
+function finishSearchCollection(){if(mainStory.mode==='search'){mainStory.phase='search-complete';$('hint').textContent='模块1完成，可在开发者模式直接开始模块2。'}else{startVisitorArrival(0)}updateMainStoryHUD()}
 function queueStoryBubble(id,done,cfg=null){if(mainStory.seen.has(id))return false;mainStory.seen.add(id);mainStory.queued.push({id,done,cfg});return true}
 function queueVisitorThoughts(round,action,gameOutcome=null){const v=mainStoryConfig.visitors[round];v.post.forEach((q,i)=>{if(q.text.trim()&&(q.when==='all'||q.when===action||q.when===gameOutcome))queueStoryBubble('visitor-post-'+round+'-'+i,null,{text:q.text,seconds:q.seconds,anchor:'player'})})}
 // The visitor uses the actual front-door centre and the existing horizontal path.
@@ -151,17 +173,25 @@ function onStorySearchReturn(p){
  if(p.id==='doghouse'&&dogStory.status==='fed'&&(mainStory.phase!=='safety'||mainStory.safety.dogInitial!=='fed'))queueStoryBubble('escaped');
  if(mainStory.phase!=='search'||mainStory.mode==='dog')return;
  if(candyCount>=8&&searchPoints.every(searchDone)&&dogStory.status!=='dead'&&!mainStory.seen.has('collected')){
-  queueStoryBubble('collected',()=>{if(mainStory.mode==='search'){mainStory.phase='search-complete';$('hint').textContent='模块1完成，可在开发者模式直接开始模块2。'}else{startVisitorArrival(0)}updateMainStoryHUD()})
+  queueStoryBubble('collected',finishSearchCollection)
  }
 }
 function storyOverlay(){let root=document.getElementById('storyOverlay');if(root)return root;root=document.createElement('div');root.id='storyOverlay';root.innerHTML='<div id="storyBubble" role="status" aria-live="polite" hidden></div><div id="storyKnife" hidden><img alt=""><span>✦</span></div>';$('game').append(root);return root}
 function hideStoryOverlays(){const root=document.getElementById('storyOverlay');if(root)root.hidden=true}
-function updateMainStoryHUD(){const clock=$('houseClock');if(clock)clock.textContent=['safety','sleep-pending','night-ending'].includes(mainStory.phase)?'23:00':mainStory.phase==='search'||mainStory.phase==='search-complete'?'17:00':mainStoryConfig.visitors[mainStory.round].time;const el=document.getElementById('knifeHUD');if(el){el.hidden=!mainStory.hasKnife;el.textContent=mainStory.hasKnife?'小刀 ✓':''}const phase=document.getElementById('mainPhase');if(phase){const v=mainStoryConfig.visitors[mainStory.round];const stage=({'sleep-pending':'睡眠问询','night-ending':'夜间结局',arriving:'访客正在走来',knocking:'访客到访',visiting:'访客对话',knife:'寻找小刀',waiting:'等待访客',ended:'本局结束',ready:mainStory.mode==='visitor'&&!mainStory.continuous?'单轮测试完成':'下一轮未启用','search-complete':'搜寻完成'})[mainStory.phase];phase.textContent=mainStory.phase==='safety'?'23:00 · 安全检查':mainStory.phase==='sleep-pending'?'23:00 · 睡眠问询':mainStory.phase==='night-ending'?'23:00 · 夜间结局':stage?(mainStory.phase==='search-complete'?stage:v.time+' · 第 '+(mainStory.round+1)+'/8 轮 · '+stage):'';const dogHUD=document.getElementById('dogPhase');if(dogHUD)dogHUD.hidden=mainStory.phase==='safety'||!!stage&&mainStory.phase!=='search-complete'}}
+function updateMainStoryHUD(){const clock=$('houseClock');if(clock)clock.textContent=['safety','sleep-pending','night-ending'].includes(mainStory.phase)?'23:00':['intro','search','search-complete'].includes(mainStory.phase)?'17:00':mainStoryConfig.visitors[mainStory.round].time;const el=document.getElementById('knifeHUD');if(el){el.hidden=!mainStory.hasKnife;el.textContent=mainStory.hasKnife?'小刀 ✓':''}const phase=document.getElementById('mainPhase');if(phase){const v=mainStoryConfig.visitors[mainStory.round];const stage=({intro:'开场播报','sleep-pending':'睡眠问询','night-ending':'夜间结局',arriving:'访客正在走来',knocking:'访客到访',visiting:'访客对话',knife:'寻找小刀',waiting:'等待访客',ended:'本局结束',ready:mainStory.mode==='visitor'&&!mainStory.continuous?'单轮测试完成':'下一轮未启用','search-complete':'搜寻完成'})[mainStory.phase];phase.textContent=mainStory.phase==='safety'?'23:00 · 安全检查':mainStory.phase==='sleep-pending'?'23:00 · 睡眠问询':mainStory.phase==='night-ending'?'23:00 · 夜间结局':stage?(['intro','search-complete'].includes(mainStory.phase)?stage:v.time+' · 第 '+(mainStory.round+1)+'/8 轮 · '+stage):'';const dogHUD=document.getElementById('dogPhase');if(dogHUD)dogHUD.hidden=mainStory.phase==='safety'||!!stage&&mainStory.phase!=='search-complete'}}
 function anchorStory(kind){if(kind==='visitor'){const a=mainStory.visitorActor;if(a)return project(a.x,a.y,flat?0:31+visitorBounce(a));kind='door'}if(kind==='player')return project(player.x,player.y,flat?0:32);if(kind==='tv'){const o=MAP.objects[1];return project(o[1]+o[3]/2,o[2],flat?0:o[5])}if(kind==='door'){const o=openings.find(x=>x.id==='frontDoor');return project((o.segment[0]+o.segment[2])/2,(o.segment[1]+o.segment[3])/2,flat?0:26)}return [0,0]}
 function placeStoryElement(el,coord,offset=0){const view=window.gpuActive?document.getElementById('gpuMap'):canvas,vr=(view||canvas).getBoundingClientRect(),gr=$('game').getBoundingClientRect();const x=vr.left-gr.left+coord[0]*vr.width/1120,y=vr.top-gr.top+(coord[1]-offset)*vr.height/720;el.style.left=x+'px';el.style.top=y+'px'}
 function paintStoryBubble(id,cfg=mainStoryConfig.bubbles[id]){const b=$('storyBubble'),s=mainStoryConfig.skin,kind=cfg?.anchor||STORY_BUBBLES[id]?.anchor||'player'; if(!cfg?.text.trim()){b.hidden=true;return}b.hidden=false;b.dataset.kind=kind; if(b.textContent!==cfg.text)b.textContent=cfg.text;
  Object.assign(b.style,{width:s.width+'px',fontSize:s.fontSize+'px',color:s.text,borderColor:s.border,borderRadius:s.radius+'px',backgroundColor:s.background,backgroundImage:overrides.search_story_bubble?'url("'+overrides.search_story_bubble+'")':'none',opacity:s.opacity/100});
  placeStoryElement(b,anchorStory(kind),s.offsetY);b.classList.toggle('knocking',id==='knock');
+ // Keep every bubble inside the actual map. Flip below a high anchor (TV).
+ b.dataset.side='above';
+ const view=(window.gpuActive?$('gpuMap'):canvas)||canvas,vr=view.getBoundingClientRect(),gr=$('game').getBoundingClientRect(),br=b.getBoundingClientRect();
+ const pad=8,half=br.width/2;
+ const cx=Math.max(vr.left+half+pad,Math.min(vr.right-half-pad,br.left+half));
+ b.style.left=(cx-gr.left)+'px';
+ if(br.top<vr.top+pad){b.dataset.side='below';const anchorY=parseFloat(b.style.top)+gr.top;b.style.top=(Math.max(vr.top+pad,Math.min(vr.bottom-br.height-pad,anchorY+12))-gr.top)+'px';}
+
 }
 function updateMainStoryFrame(now){
  paintSafetyProps();
@@ -199,7 +229,8 @@ function closeVisitorFrontDoor(){
  staticKey=groundKey='';forceGameDraw=true;
 }
 function storyInteract(){
- if(!mainStory.started)return false;
+ if(!mainStory.started)return true;
+ if(mainStory.phase==='intro')return true;
  if(mainStory.phase==='safety')return interactSafety();
  if(mainStory.phase==='knocking'){const door=openings.find(o=>o.id==='frontDoor');if(door&&openingDistance(door)<=door.config.range){if(!door.open){door.open=true;refreshObstacles();staticKey=groundKey='';forceGameDraw=true}openVisitorDialog(mainStory.round);return true}}
  if(mainStory.phase==='knife'){const k=mainStoryConfig.knife;if(Math.hypot(player.x-k.x,player.y-k.y)<=k.range){mainStory.hasKnife=true;if(mainStory.active?.id==='knife')mainStory.active=null;mainStory.queued=mainStory.queued.filter(q=>q.id!=='knife');queueStoryBubble('armed');scheduleNextVisitor(mainStory.round);return true}}
