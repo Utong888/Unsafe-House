@@ -1,12 +1,12 @@
 // Shared dialogue content + one global skin. All narrative choices use this renderer.
 const DIALOGUE_DEFAULTS={
- 'night.front':{name:'夜间结局 · 前门',title:'死亡结局',body:'夜深了。你再也没有醒来。',choices:{restart:'重新开始本局'}},
- 'night.living':{name:'夜间结局 · 客厅窗户',title:'死亡结局',body:'黑暗中，脚步声越来越近。',choices:{restart:'重新开始本局'}},
- 'night.bedroom':{name:'夜间结局 · 卧室窗户',title:'死亡结局',body:'你没有等到天亮。',choices:{restart:'重新开始本局'}},
- 'night.back':{name:'夜间结局 · 厨房后门',title:'死亡结局',body:'屋内响起了陌生的脚步声。',choices:{restart:'重新开始本局'}},
- 'night.dog':{name:'夜间结局 · 看家犬',title:'死亡结局',body:'后院没有传来任何警告。',choices:{restart:'重新开始本局'}},
- 'night.alarm':{name:'夜间结局 · 报警器',title:'死亡结局',body:'黑夜中，没有人听见你的呼救。',choices:{restart:'重新开始本局'}},
- 'night.scissors':{name:'夜间结局 · 剪刀',title:'死亡结局',body:'警报突然消失。黑暗重新归于寂静。',choices:{restart:'重新开始本局'}},
+ 'night.front':{name:'夜间结局 · 前门',title:'死亡结局',body:'夜深了。你再也没有醒来。',choices:{load:'读取存档',restart:'重新开始'}},
+ 'night.living':{name:'夜间结局 · 客厅窗户',title:'死亡结局',body:'黑暗中，脚步声越来越近。',choices:{load:'读取存档',restart:'重新开始'}},
+ 'night.bedroom':{name:'夜间结局 · 卧室窗户',title:'死亡结局',body:'你没有等到天亮。',choices:{load:'读取存档',restart:'重新开始'}},
+ 'night.back':{name:'夜间结局 · 厨房后门',title:'死亡结局',body:'屋内响起了陌生的脚步声。',choices:{load:'读取存档',restart:'重新开始'}},
+ 'night.dog':{name:'夜间结局 · 看家犬',title:'死亡结局',body:'后院没有传来任何警告。',choices:{load:'读取存档',restart:'重新开始'}},
+ 'night.alarm':{name:'夜间结局 · 报警器',title:'死亡结局',body:'黑夜中，没有人听见你的呼救。',choices:{load:'读取存档',restart:'重新开始'}},
+ 'night.scissors':{name:'夜间结局 · 剪刀',title:'死亡结局',body:'警报突然消失。黑暗重新归于寂静。',choices:{load:'读取存档',restart:'重新开始'}},
  'night.safe':{name:'夜间结局 · 安全结局',title:'生存结局',body:'警报声划破了夜晚。你终于迎来了天亮。',choices:{restart:'重新开始本局'}},
  'safety.scissors':{name:'夜间 · 剪刀位置选择',title:'这把剪刀……',body:'',choices:{bedroom:'带回卧室',kitchen:'放回厨房'}},
  'safety.sleep':{name:'夜间 · 上床确认',title:'要上床睡觉吗？',body:'如果还有事情没做完，可以再检查一下。',choices:{yes:'上床睡觉',no:'再检查一下'}},
@@ -25,8 +25,8 @@ const DIALOGUE_DEFAULTS={
  'dog.defer':{name:'狗窝 · 开局不叫醒',title:'让它继续睡吧。',body:'',choices:{back:'返回'}},
  'dog.refused-night':{name:'狗窝 · 晚间不叫醒',title:'让它继续睡吧。',body:'',choices:{back:'返回'}},
  'dog.fed':{name:'狗窝 · 喂糖后',title:'它安静下来了。',body:'可是它的眼睛……',choices:{back:'返回'}},
- 'dog-death':{name:'结局 · 狗窝死亡',title:'死亡结局',body:'狗怪物袭击了你。',caption:'',choices:{restart:'重新开始本局'}},
- 'window-death':{name:'结局 · 后院破窗',title:'死亡结局',body:'夜晚，后院无人守护。逃犯砸开窗户进入了房间。',caption:'后院破窗 · 结局测试',choices:{restart:'重新开始本局'}},
+ 'dog-death':{name:'结局 · 狗窝死亡',title:'死亡结局',body:'狗怪物袭击了你。',caption:'',choices:{load:'读取存档',restart:'重新开始'}},
+ 'window-death':{name:'结局 · 后院破窗',title:'死亡结局',body:'夜晚，后院无人守护。逃犯砸开窗户进入了房间。',caption:'后院破窗 · 结局测试',choices:{load:'读取存档',restart:'重新开始'}},
  'dog-protects':{name:'结局 · 狗怪物保护',title:'特殊剧情',body:'逃犯来到后院，狗怪物吞食了逃犯。',caption:'条件演示 · 不代表无条件通关',choices:{restart:'重新开始本局'}},
  'dog-ready':{name:'结局 · 后院安全',title:'后院安全状态已完成',body:'此次测试中逃犯没有到达后院。',caption:'最终结局仍需其余安全条件判定',choices:{restart:'重新开始本局'}}
 };
@@ -43,7 +43,7 @@ function loadDialogue(raw){
  const skin={...DIALOGUE_SKIN},text={};
  const ranges=DIALOGUE_LAYOUT_RANGES;
  for(const [k,v] of Object.entries(raw?.skin||{})){if(ranges[k]&&Number.isFinite(v))skin[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));else if(typeof DIALOGUE_SKIN[k]==='string'&&typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))skin[k]=v;}
- for(const [id,d] of Object.entries(DIALOGUE_DEFAULTS)){let o=raw?.text?.[id];if(!o||typeof o!=='object')continue;let t={};for(const k of ['title','body','caption'])if(typeof o[k]==='string'&&Object.hasOwn(d,k))t[k]=o[k].slice(0,800);if(id==='dog-death'&&t.caption==='成就已解锁 · 名称待定')t.caption='';if(id==='safety.scissors'&&t.title==='剪刀怎么还放在这里……')delete t.title;t.choices={};for(const k of Object.keys(d.choices))if(typeof o.choices?.[k]==='string'&&o.choices[k].trim())t.choices[k]=o.choices[k].slice(0,100);text[id]=t;}
+ for(const [id,d] of Object.entries(DIALOGUE_DEFAULTS)){let o=raw?.text?.[id];if(!o||typeof o!=='object')continue;let t={};for(const k of ['title','body','caption'])if(typeof o[k]==='string'&&Object.hasOwn(d,k))t[k]=o[k].slice(0,800);if(id==='dog-death'&&t.caption==='成就已解锁 · 名称待定')t.caption='';if(id==='safety.scissors'&&t.title==='剪刀怎么还放在这里……')delete t.title;t.choices={};for(const k of Object.keys(d.choices))if(typeof o.choices?.[k]==='string'&&o.choices[k].trim())t.choices[k]=o.choices[k].slice(0,100);if(Object.hasOwn(d.choices,'load')&&t.choices.restart==='重新开始本局')t.choices.restart='重新开始';text[id]=t;}
  const layouts={};for(const [id,rawLayout] of Object.entries(raw?.layouts||{})){if(!Object.hasOwn(DIALOGUE_DEFAULTS,id)||!rawLayout||typeof rawLayout!=='object')continue;const l={};for(const [k,v] of Object.entries(rawLayout))if(ranges[k]&&Number.isFinite(v))l[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));layouts[id]=l;}const dogEffects={...DOG_EFFECT_DEFAULTS};for(const [k,min,max] of [['seconds',2,60],['fadeMs',0,1000],['barHeight',3,24],['dangerOpacity',0,100]])if(Number.isFinite(raw?.dogEffects?.[k]))dogEffects[k]=Math.min(max,Math.max(min,raw.dogEffects[k]));for(const k of ['barColor','dangerColor'])if(/^#[0-9a-f]{6}$/i.test(raw?.dogEffects?.[k]||''))dogEffects[k]=raw.dogEffects[k];dialogueConfig={skin,text,layouts,dogEffects};
 }
 function dialogueText(id){const d=DIALOGUE_DEFAULTS[id]||{title:'',body:'',choices:{}};const o=dialogueConfig.text[id]||{};return {...d,...o,choices:{...d.choices,...o.choices}}}
@@ -59,7 +59,7 @@ function renderStoryDialogue(stage,id,handlers={},options={}){
  if(d.title){const h=document.createElement('h2');h.textContent=d.title;panel.append(h)}
  if(d.body){const p=document.createElement('p');p.textContent=d.body;panel.append(p)}
  const actions=document.createElement('div');actions.className='story-actions';
- for(const [key,label] of Object.entries(d.choices)){const b=document.createElement('button');b.type='button';b.textContent=options.preview&&key==='restart'?'结束预览':label;b.dataset.choice=key;b.onclick=handlers[key]||(()=>{});actions.append(b)}
+ for(const [key,label] of Object.entries(d.choices)){if(options.preview&&key==='load')continue;const b=document.createElement('button');b.type='button';b.textContent=options.preview&&key==='restart'?'结束预览':label;b.dataset.choice=key;b.onclick=handlers[key]||(()=>{});actions.append(b)}
  if(id==='dog.hungry'){const e=dogEffects(),bar=document.createElement('div'),fill=document.createElement('div');bar.className='dog-choice-progress';bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','选择剩余进度');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow','100');bar.style.setProperty('--dog-bar-height',e.barHeight+'px');bar.style.setProperty('--dog-bar-color',e.barColor);fill.className='dog-choice-fill';bar.append(fill);panel.append(bar)}
  if(options.advance){const hint=document.createElement('small');hint.className='story-advance-hint';hint.textContent='点击继续';panel.append(hint);panel.tabIndex=0;panel.setAttribute('role','button');panel.setAttribute('aria-label','继续对话');panel.onclick=options.advance;panel.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();options.advance()}}}else if(Object.keys(d.choices).length)panel.append(actions);stage.append(block);return block
 }

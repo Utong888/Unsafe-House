@@ -255,7 +255,7 @@ async function openVisitorDialog(round=0,preview=false){
   else if(!art){const temp=document.createElement('div');temp.className='visitor-placeholder';temp.textContent='访客近景 · 待替换美术';temp.dataset.appearance=appearance;stage.append(temp)}
   renderedAppearance=appearance;
   $('searchCandy').textContent='糖果 '+candyCount;
-  if(phase==='ending'){if(!preview){if(result==='dead'&&chosen==='give')unlockAchievement('monsterLove');mainStory.phase='ended';mainStory.ending=result;updateMainStoryHUD()}renderStoryDialogue(stage,'visitor.ending',{restart:()=>finish(true)},{result:true,preview,content:{title:result==='dead'?'死亡结局':'游戏结束',body:result==='dead'?'你遭遇了怪物。':'你伤害了真正的孩童，被警察抓走。',choices:{restart:preview?'结束预览':'重新开始本局'}}});return}
+  if(phase==='ending'){if(!preview){if(result==='dead'&&chosen==='give')unlockAchievement('monsterLove');mainStory.phase='ended';mainStory.ending=result;updateMainStoryHUD()}renderStoryDialogue(stage,'visitor.ending',{load:()=>openEndingSaves(()=>finish(false,true)),restart:()=>finish(true)},{result:true,preview,content:{title:result==='dead'?'死亡结局':'游戏结束',body:result==='dead'?'你遭遇了怪物。':'你伤害了真正的孩童，被警察抓走。',choices:preview?{restart:'结束预览'}:{load:'读取存档',restart:'重新开始'}}});return}
   if(phase==='game'){renderNumberGame(stage,guessGame,completeGame);return}
   if(phase==='choice'){
    const choices=round===5?{play:v.playLabel}:{give:v.giveLabel,refuse:v.refuseLabel};
@@ -275,7 +275,8 @@ async function openVisitorDialog(round=0,preview=false){
  function choose(action){if(phase!=='choice'||locked||closed)return;if(action==='play'){guessGame=createNumberGame();phase='game';render();return}if(action==='give'&&!preview){if(candyCount<=0)return;candyCount--;updateCandyCount()}chosen=action;result=visitorRule(round,action);if(!preview&&round===1&&action==='stab')unlockAchievement('youClicked');rewardAvailable=preview?round===6&&action==='give':recordVisitorChoice(round,action);phase=action;page=0;const target=v[action+'Appearance'];if(target)appearance=target;
   render()}
 
- async function finish(restart=false){if(closed)return;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);if(!preview&&shouldCloseVisitorDoor(round,result))closeVisitorFrontDoor();d.close();d.classList.remove('search-black','visitor-dialog');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
+ async function finish(restart=false,loadEnding=false){if(closed)return false;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);if(!preview&&shouldCloseVisitorDoor(round,result))closeVisitorFrontDoor();d.onclose=null;d.close();d.classList.remove('search-black','visitor-dialog');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
+  if(loadEnding){running=false;hideStoryOverlays();return true}
   if(!preview&&restart){const mode=mainStory.mode,wasContinuous=mainStory.continuous;if(mode==='visitor'&&typeof setModuleTest==='function'){setDev(true);setModuleTest('visitor',testDogState,null,round,wasContinuous,testPriorGood)}else{resetSearchProgress();player={...MAP.spawn};resetOpenings();beginMainStory('game')}return}
   if(!preview){leaveVisitor(chosen==='stab'&&visitorIsMonster(round));queueVisitorThoughts(round,chosen||phase,gameOutcome);if(round===0&&!mainStory.firstDeparture){mainStory.firstDeparture=true;mainStory.phase='knife';queueStoryBubble('knife');$('hint').textContent='第一位访客已离开。前往厨房寻找小刀。'}else scheduleNextVisitor(round);updateMainStoryHUD()}updateSearchPrompt()
  }
@@ -419,7 +420,7 @@ function safetyModal(node,handlers,afterClose){
  const wasRunning=running;running=false;keys.clear();hideStoryOverlays();
  const stage=$('sleepStage');let closed=false;
  function close(){if(closed)return;closed=true;d.classList.remove('sleep-review','sleep-zoom','sleep-dark','night-ending');searchCamera(safetyPoint('bed'),false);d.close();running=wasRunning;keys.clear();$('hint').textContent=safetyHint();updateMainStoryHUD();afterClose?.()}
- d.classList.remove('sleep-review');d.oncancel=e=>{e.preventDefault();if(!$('sleepDialog').classList.contains('sleep-review'))close()};d.onclose=()=>{d.classList.remove('sleep-review','sleep-zoom','sleep-dark','night-ending');searchCamera(safetyPoint('bed'),false);if(!closed){closed=true;running=wasRunning;keys.clear();afterClose?.()}};
+ d.classList.remove('sleep-review');d.oncancel=e=>{e.preventDefault();if(!$('sleepDialog').classList.contains('sleep-review'))close()};d.onclose=()=>{if(closed)return;d.classList.remove('sleep-review','sleep-zoom','sleep-dark','night-ending');searchCamera(safetyPoint('bed'),false);if(!closed){closed=true;running=wasRunning;keys.clear();afterClose?.()}};
  stage.replaceChildren();renderStoryDialogue(stage,node,handlers(close,stage));d.showModal();
 }
 function openScissorsConfirmation(p){

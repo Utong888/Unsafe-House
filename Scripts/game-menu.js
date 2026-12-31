@@ -2,6 +2,7 @@
 const RUN_SAVE_KEY='unsafe-house-play-saves-v1',RUN_SLOT_COUNT=6;
 const RUN_PHASES=new Set(['intro','search','arriving','knocking','knife','waiting','ready','safety']);
 let menuReady=false,menuWasRunning=false,coverResumeRunning=false,coverNested=false;
+let endingSaveClose=null,endingLoadBusy=false;
 const copyRun=x=>JSON.parse(JSON.stringify(x));
 function restoreRunBubble(b){
  if(!b)return null;
@@ -63,21 +64,27 @@ function startNewGame(){
  if(typeof testMode!=='undefined'){testMode='game';window.updateModuleTestStatus?.()}
  running=true;keys.clear();beginMainStory('game');$('hint').textContent='电视正在播报新闻……';forceGameDraw=true;
 }
-function closeGameSaves(resume=true){
- const d=$('gameSaves');if(d.open)d.close();keys.clear();if(resume)running=menuWasRunning&&!$('gameCover').open;
+function closeGameSaves(resume=true,completed=false){
+ if(endingLoadBusy&&!completed)return;
+ const d=$('gameSaves');if(d.open)d.close();endingSaveClose=null;endingLoadBusy=false;$('saveClose').disabled=false;keys.clear();if(resume)running=menuWasRunning&&!$('gameCover').open;
+}
+function openEndingSaves(closeEnding){
+ if(!menuReady||$('gameSaves').open||typeof closeEnding!=='function')return;
+ endingSaveClose=closeEnding;menuWasRunning=running;running=false;keys.clear();hideStoryOverlays();renderGameSlots();$('gameSaves').showModal();
 }
 function openGameSaves(){
  if(!menuReady||$('gameSaves').open||searchTransitionBusy||$('searchDialog').open||$('sleepDialog').open||(typeof dev!=='undefined'&&dev))return;
  menuWasRunning=running;running=false;keys.clear();hideStoryOverlays();renderGameSlots();$('gameSaves').showModal();
 }
 function renderGameSlots(message=''){
- const list=$('gameSlotList'),status=$('gameSaveStatus'),atCover=$('gameCover').open;
+ const list=$('gameSlotList'),status=$('gameSaveStatus'),atCover=$('gameCover').open,atEnding=!!endingSaveClose,readOnly=atCover||atEnding;
  list.replaceChildren();status.textContent=message;
- $('gameSaveTitle').textContent=atCover?'读取存档':'存档 / 读档';
- $('saveReturnCover').hidden=atCover;$('saveReturnCover').disabled=!mainStory.started;
- const canSave=!atCover&&mainStory.started&&mainStory.mode==='game'&&RUN_PHASES.has(mainStory.phase);
+ $('gameSaveTitle').textContent=readOnly?'读取存档':'存档 / 读档';$('saveClose').textContent=atEnding?'返回结局':'返回';
+ $('saveReturnCover').hidden=readOnly;$('saveReturnCover').disabled=!mainStory.started;
+ const canSave=!readOnly&&mainStory.started&&mainStory.mode==='game'&&RUN_PHASES.has(mainStory.phase);
  let slots;try{slots=getGameSlots()}catch(e){status.textContent='无法读取存档：'+e.message;return}
- if(!atCover&&!canSave&&!message)status.textContent='仅正常游戏的地图阶段可以保存。';
+ if(atEnding&&!message&&!slots.some(slot=>{try{return !!validateGameRun(slot)}catch{return false}}))status.textContent='暂无可读取的存档。可以返回结局，选择重新开始。';
+ if(!readOnly&&!canSave&&!message)status.textContent='仅正常游戏的地图阶段可以保存。';
  slots.forEach((slot,index)=>{
   const row=document.createElement('section');row.className='game-slot';
   const label=document.createElement('div');label.className='game-slot-info';const title=document.createElement('strong');title.textContent='存档 '+String(index+1).padStart(2,'0');label.append(title);
@@ -85,13 +92,18 @@ function renderGameSlots(message=''){
   if(slot){try{const s=validateGameRun(slot),r=s.story;valid=true;detail.textContent=new Date(s.savedAt).toLocaleString()+' · '+RUN_STAGE_LABEL[r.phase]+' · 糖果 '+s.candyCount+'/8'+(r.phase==='safety'?' · 23:00':['arriving','knocking','knife','waiting','ready'].includes(r.phase)?' · 第 '+(r.round+1)+' 轮':'')}catch{detail.textContent='存档损坏或版本不兼容'}}else detail.textContent='空存档';
   label.append(detail);row.append(label);
   const actions=document.createElement('div');actions.className='game-slot-actions';
-  if(!atCover)actions.append(gameMenuButton('保存',()=>{try{if(getGameSlots()[index]&&!confirm('覆盖存档 '+(index+1)+'？'))return;writeGameSlot(index,captureGameRun());renderGameSlots('已保存到存档 '+(index+1)+'。')}catch(e){status.textContent='保存失败：'+e.message}},!canSave));
-  actions.append(gameMenuButton('读取',()=>{try{
+  if(!readOnly)actions.append(gameMenuButton('保存',()=>{try{if(getGameSlots()[index]&&!confirm('覆盖存档 '+(index+1)+'？'))return;writeGameSlot(index,captureGameRun());renderGameSlots('已保存到存档 '+(index+1)+'。')}catch(e){status.textContent='保存失败：'+e.message}},!canSave));
+  actions.append(gameMenuButton('读取',async()=>{if(endingLoadBusy)return;try{
    if(mainStory.started&&!confirm('读取存档 '+(index+1)+'？当前未保存的进度将丢失。'))return;
-   // Re-read from storage in case another tab changed this slot.
-   loadGameRun(getGameSlots()[index]);closeGameSaves(false);if($('gameCover').open)$('gameCover').close();running=true;keys.clear();
-  }catch(e){status.textContent='读取失败：'+e.message}},!valid));
-  if(slot)actions.append(gameMenuButton('删除',()=>{try{if(!confirm('删除存档 '+(index+1)+'？此操作不可撤销。'))return;writeGameSlot(index,null);renderGameSlots('已删除存档 '+(index+1)+'。')}catch(e){status.textContent=e.message}}));
+   // Validate first: a stale or damaged slot must not dismiss the ending.
+   const saved=validateGameRun(getGameSlots()[index]);
+   if(endingSaveClose){
+    endingLoadBusy=true;$('saveClose').disabled=true;for(const b of list.querySelectorAll('button'))b.disabled=true;status.textContent='正在读取存档……';
+    if(await endingSaveClose()===false)throw Error('结局界面尚未关闭，请稍后重试。');
+   }
+   loadGameRun(saved);closeGameSaves(false,true);if($('gameCover').open)$('gameCover').close();running=true;keys.clear();
+  }catch(e){endingLoadBusy=false;$('saveClose').disabled=false;renderGameSlots('读取失败：'+e.message)}},!valid));
+  if(slot&&!atEnding)actions.append(gameMenuButton('删除',()=>{try{if(!confirm('删除存档 '+(index+1)+'？此操作不可撤销。'))return;writeGameSlot(index,null);renderGameSlots('已删除存档 '+(index+1)+'。')}catch(e){status.textContent=e.message}}));
   row.append(actions);list.append(row);
  });
 }
@@ -103,7 +115,7 @@ $('gameSavesBtn').onclick=openGameSaves;
 function returnToGameCover(){if(!menuReady||searchTransitionBusy&&!$('searchDialog').open||typeof dev!=='undefined'&&dev||$('searchDialog').classList.contains('search-black')||$('searchStage').inert)return;showGameCover()}
 for(const id of ['mainMenuBtn','searchHome','sleepHome'])$(id).onclick=returnToGameCover;
 $('saveClose').onclick=()=>closeGameSaves();
-$('saveReturnCover').onclick=()=>{closeGameSaves(false);showGameCover()};
+$('saveReturnCover').onclick=()=>{if(endingSaveClose||endingLoadBusy)return;closeGameSaves(false);showGameCover()};
 $('gameCover').oncancel=e=>e.preventDefault();
 $('gameSaves').oncancel=e=>{e.preventDefault();closeGameSaves()};
 $('coverDev').hidden=!$('devBtn');

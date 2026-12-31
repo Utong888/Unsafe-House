@@ -23,7 +23,9 @@ function renderDogChoices(stage,s,preview,render,exit,close,runChoice){
  const choose=runChoice||((action)=>{if(!chooseDog(s,action))return;if(!preview){updateCandyCount();invalidateSearchMarkers()}render()});
  if(s.phase==='safety'&&s.status==='fed'&&!s.result)return;
  if(s.result){
-  renderStoryDialogue(stage,s.result,{restart:()=>{s.result=null;s.status='unseen';if(!preview){resetSearchProgress();player={...MAP.spawn};resetOpenings();beginMainStory(typeof testMode!=='undefined'?testMode:'game')}exit()}},{result:true,preview});return;
+  const failed=['dog-death','window-death'].includes(s.result);
+  if(failed&&!preview){mainStory.phase='ended';mainStory.ending=s.result;updateMainStoryHUD()}
+  renderStoryDialogue(stage,s.result,{load:()=>openEndingSaves(()=>exit(true)),restart:async()=>{if(await exit(true)===false)return;if(!preview){const mode=typeof testMode!=='undefined'?testMode:'game';resetSearchProgress();player={...MAP.spawn};resetOpenings();beginMainStory(mode);running=true}}},{result:true,preview});return;
  }
  const nodes={choice:'dog.wake',hungry:'dog.hungry',deferred:'dog.defer','refused-night':'dog.refused-night',fed:'dog.fed'};
  if(!nodes[s.status])return;

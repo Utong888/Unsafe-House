@@ -146,7 +146,7 @@ function startNightEnding(stage,snapshot,close){
   if(mode==='safety'&&typeof setModuleTest==='function'&&typeof setDev==='function'){setDev(true);setModuleTest('safety',testDogState,null,testRound,testContinuous,testPriorGood)}
   else{resetSearchProgress();player={...MAP.spawn};resetOpenings();beginMainStory('game')}
  }
- function finish(){if(plan.id==='night.safe')unlockAchievement('survivor');if(plan.id==='night.scissors')unlockAchievement('almost');done=true;audio.close();mainStory.phase='ended';mainStory.ending=plan.id;updateMainStoryHUD();film.classList.add('night-finished');renderStoryDialogue(stage,plan.id,{restart});}
+ function finish(){if(plan.id==='night.safe')unlockAchievement('survivor');if(plan.id==='night.scissors')unlockAchievement('almost');done=true;audio.close();mainStory.phase='ended';mainStory.ending=plan.id;updateMainStoryHUD();film.classList.add('night-finished');renderStoryDialogue(stage,plan.id,{load:()=>openEndingSaves(()=>{audio.close();dialog.classList.remove('night-ending');close();running=false;return true}),restart});}
  function frame(now){
   if(done||!film.isConnected||!dialog.open){audio.close();return}
   if($('gameCover')?.open){lastTime=now;requestAnimationFrame(frame);return}
