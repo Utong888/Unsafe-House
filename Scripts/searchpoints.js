@@ -119,7 +119,7 @@ async function openSearchDialog(p,preview=false){
  }
  async function runDogChoice(action){if(dogBusy||closing||!dialog.open)return;const from=story.status;const valid=(from==='choice'&&['wake','sleep'].includes(action))||(from==='hungry'&&((action==='feed'&&story.token)||action==='refuse'));if(!valid)return;dogBusy=true;stopDogTimer();
   const transition=action==='wake'||from==='hungry',ms=dogEffects().fadeMs;if(transition){stage.inert=true;dialog.style.setProperty('--search-fade',ms+'ms');dialog.classList.add('search-black');await searchWait(ms)}
-  if(!dialog.open){dogBusy=false;stage.inert=false;return}if(chooseDog(story,action)){if(!preview){if(action==='feed'&&story.phase==='search'&&story.status==='fed')unlockAchievement('tamer');if(action==='refuse'&&story.status==='dead')unlockAchievement('dogFood');updateCandyCount();invalidateSearchMarkers()}render()}
+  if(!dialog.open){dogBusy=false;stage.inert=false;return}if(chooseDog(story,action)){if(!preview){if(action==='feed'&&story.status==='fed')unlockAchievement('tamer');if(action==='refuse'&&story.status==='dead')unlockAchievement('dogFood');updateCandyCount();invalidateSearchMarkers()}render()}
   if(transition){await searchWait(20);dialog.classList.remove('search-black');await searchWait(ms);dialog.style.setProperty('--search-fade',f+'ms')}
   stage.inert=false;dogBusy=false;if(story.status==='hungry')startDogTimer()
  }

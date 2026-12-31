@@ -273,7 +273,7 @@ async function openVisitorDialog(round=0,preview=false){
  }
  function completeGame(outcome){if(phase!=='game'||!['win','lose'].includes(outcome))return;gameOutcome=outcome;if(!preview&&candyCount>0){candyCount--;updateCandyCount()}chosen='play';result='safe';if(!preview){recordVisitorChoice(round,'play');if(outcome==='win')unlockAchievement('numberGenius')}phase=outcome==='win'?'gameWin':'gameLose';page=0;appearance=v.giveAppearance||appearance;render()}
  function choose(action){if(phase!=='choice'||locked||closed)return;if(action==='play'){guessGame=createNumberGame();phase='game';render();return}if(action==='give'&&!preview){if(candyCount<=0)return;candyCount--;updateCandyCount()}chosen=action;result=visitorRule(round,action);if(!preview&&round===1&&action==='stab')unlockAchievement('youClicked');rewardAvailable=preview?round===6&&action==='give':recordVisitorChoice(round,action);phase=action;page=0;const target=v[action+'Appearance'];if(target)appearance=target;
-  render()}
+  render();if(!preview&&round===7&&action==='stab'&&result==='safe')checkMonsterHunter()}
 
  async function finish(restart=false,loadEnding=false){if(closed)return false;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);if(!preview&&shouldCloseVisitorDoor(round,result))closeVisitorFrontDoor();d.onclose=null;d.close();d.classList.remove('search-black','visitor-dialog');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
   if(loadEnding){running=false;hideStoryOverlays();return true}
@@ -318,8 +318,12 @@ function renderNumberGame(stage,game,complete){
 }
 // Module 3: use a shared nearest-target rule. No glows, even for the required targets.
 function safetyHint(){return mainStoryConfig.safety.hint}
+function checkMonsterHunter(){
+ const choices=mainStory.visitorChoices;
+ if(mainStory.mode==='game'&&Array.from({length:8},(_,i)=>i).every(i=>Object.hasOwn(choices,i))&&[...VISITOR_MONSTERS].every(i=>choices[i]==='stab'))unlockAchievement('hunter');
+}
 function beginSafetyPhase(){
- const choices=mainStory.visitorChoices;if(mainStory.mode==='game'&&Array.from({length:8},(_,i)=>i).every(i=>Object.hasOwn(choices,i))){if(VISITOR_HUMANS.every(i=>['give','play'].includes(choices[i])))unlockAchievement('candyGiver');if([...VISITOR_MONSTERS].every(i=>choices[i]==='stab'))unlockAchievement('hunter')}
+ const choices=mainStory.visitorChoices;if(mainStory.mode==='game'&&Array.from({length:8},(_,i)=>i).every(i=>Object.hasOwn(choices,i))){if(VISITOR_HUMANS.every(i=>['give','play'].includes(choices[i])))unlockAchievement('candyGiver');checkMonsterHunter()}
  mainStory.phase='safety';mainStory.safety.dogInitial=dogStory.status;enterDogSafety();invalidateSearchMarkers();$('hint').textContent=safetyHint();updateMainStoryHUD();
 }
 function safetyPoint(id){return mainStoryConfig.safety.points.find(p=>p.id===id)}
@@ -366,7 +370,7 @@ function renderSleepReview(stage,review,close){
  const index=review.index;
  const answer=value=>{
   if(review.finished||review.index!==index)return;
-  if(value==='yes'&&review.checks[index]?.passed===false&&Object.hasOwn(SAFETY_OPENING_NAMES,review.checks[index].id))unlockAchievement('liar');
+  const actual=review.checks[index]?.passed;if(typeof actual==='boolean'&&(value==='yes')!==actual)unlockAchievement('liar');
   answerSleepReview(review,value);renderSleepReview(stage,review,close);
  };
  renderStoryDialogue(stage,'safety.check.'+review.checks[index].id,{yes:()=>answer('yes'),no:()=>answer('no')});

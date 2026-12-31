@@ -118,7 +118,7 @@ function startNightEnding(stage,snapshot,close){
   list.push({...p,born,lifetime,step:stepIndex[actor]++});
  };
  function setup(a){if(a.type==='chase')unlockAchievement('guardDog');action=a;elapsed=0;nextStep=0;nextDogStep=0;path=a.points?nightPath(a.from,a.points):null;dogPath=a.dogPoints?nightPath(a.dogFrom,a.dogPoints):null;if(a.sound==='alarm'){alarmOn=true;nextAlarm=clock}
-  else if(a.sound==='alarm-off'){alarmOn=false;audio.play('silence');audio.play('snip')}
+  else if(a.sound==='alarm-off'){alarmOn=false;audio.play('silence');audio.play('snip');if(plan.id==='night.scissors')unlockAchievement('almost')}
   else if(a.sound)audio.play(a.sound);nextBark=0}
  function cue(point,label){if(!label||!point)return;const [x,y]=project(...point);g.save();g.font=label==='！'?'bold 38px system-ui':'bold 21px system-ui';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#180d0d';g.strokeText(label,x,y-25);g.fillStyle=label==='！'?'#ffd47d':'#edc9a6';g.fillText(label,x,y-25);g.restore()}
  function paint(){
@@ -146,7 +146,7 @@ function startNightEnding(stage,snapshot,close){
   if(mode==='safety'&&typeof setModuleTest==='function'&&typeof setDev==='function'){setDev(true);setModuleTest('safety',testDogState,null,testRound,testContinuous,testPriorGood)}
   else{resetSearchProgress();player={...MAP.spawn};resetOpenings();beginMainStory('game')}
  }
- function finish(){if(plan.id==='night.safe')unlockAchievement('survivor');if(plan.id==='night.scissors')unlockAchievement('almost');done=true;audio.close();mainStory.phase='ended';mainStory.ending=plan.id;updateMainStoryHUD();film.classList.add('night-finished');renderStoryDialogue(stage,plan.id,{load:()=>openEndingSaves(()=>{audio.close();dialog.classList.remove('night-ending');close();running=false;return true}),restart});}
+ function finish(){if(plan.id==='night.safe')unlockAchievement('survivor');done=true;audio.close();mainStory.phase='ended';mainStory.ending=plan.id;updateMainStoryHUD();film.classList.add('night-finished');renderStoryDialogue(stage,plan.id,{load:()=>openEndingSaves(()=>{audio.close();dialog.classList.remove('night-ending');close();running=false;return true}),restart});}
  function frame(now){
   if(done||!film.isConnected||!dialog.open){audio.close();return}
   if($('gameCover')?.open){lastTime=now;requestAnimationFrame(frame);return}

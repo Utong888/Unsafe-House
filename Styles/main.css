@@ -231,7 +231,7 @@
 .achievement-lock{position:relative;width:39px;height:32px;margin-top:25px;border:2px solid #71685c;border-radius:4px;background:#302c27}
 .achievement-lock:before{content:'';position:absolute;left:8px;top:-22px;width:19px;height:23px;border:3px solid #71685c;border-bottom:0;border-radius:14px 14px 0 0}
 .achievement-lock:after{content:'';position:absolute;width:5px;height:10px;background:#797065;left:15px;top:10px;border-radius:3px}
-.achievement-toast{position:fixed;inset:auto 22px 22px auto;margin:0;max-width:none;max-height:none;z-index:2147483647;display:flex;align-items:center;gap:13px;width:min(320px,calc(100vw - 44px));padding:12px;background:#211b16;border:1px solid #a8854f;border-radius:5px;color:#efdfbf;box-shadow:0 5px 24px #000b;pointer-events:none;animation:achievement-pop 4.5s ease both}
+.achievement-toast{position:fixed;inset:auto 22px 22px auto;margin:0;max-width:none;max-height:none;z-index:2147483647;display:flex;align-items:center;gap:13px;width:min(320px,calc(100vw - 44px));padding:12px;background:#211b16;border:1px solid #a8854f;border-radius:5px;color:#efdfbf;box-shadow:0 5px 24px #000b;pointer-events:none;animation:achievement-pop 4.5s ease both;transition:bottom .18s ease}
 .achievement-toast img{width:56px;height:56px;object-fit:contain}.achievement-toast div{display:grid;gap:5px}.achievement-toast small{color:#c99f60;font-size:12px}.achievement-toast strong{font-size:17px}
  .achievement-toast[popover]:not(:popover-open){display:none}
 .achievement-toast::backdrop{background:transparent;pointer-events:none}
