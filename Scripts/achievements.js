@@ -35,16 +35,44 @@ function unlockAchievement(id){
  const current=readAchievements();if(current[id])return false;
  current[id]=Date.now();const unlocked=[id];
  if(!current.master&&ACHIEVEMENTS.every(a=>a.id==='master'||current[a.id])){current.master=Date.now();unlocked.push('master')}
- saveAchievements(current);for(const key of unlocked)achievementToastQueue.push(key);showNextAchievementToast();if($('achievementDialog').open)renderAchievements();return true;
+ saveAchievements(current);for(const key of unlocked)queueAchievementToast(key);if($('achievementDialog').open)renderAchievements();return true;
 }
 function achievementImage(a){const im=document.createElement('img'),id=achievementAssetId(a.id);im.src=overrides[id]||(materials[id] instanceof HTMLCanvasElement?materials[id].toDataURL():materials[id]?.src)||'';im.alt='';return im}
 function achievementToastHost(){return [...document.querySelectorAll('dialog[open]')].sort((a,b)=>{const rank=x=>x.id==='achievementDialog'?4:x.id==='gameSaves'?3:x.id==='gameCover'?2:1;return rank(a)-rank(b)}).pop()||document.body}
-function placeAchievementToast(){if(achievementToast&&achievementToast.parentNode!==achievementToastHost())achievementToastHost().append(achievementToast)}
+// Keep notifications on the active modal's top layer, even during a scene fade.
+// An older browser without the Popover API uses the same positioned card in the modal.
+function placeAchievementToast(){
+ const t=achievementToast;if(!t)return;
+ const host=achievementToastHost();
+ if(t.parentNode!==host){
+  if(typeof t.hidePopover==='function'&&t.hasAttribute('popover')&&t.matches(':popover-open'))t.hidePopover();
+  host.append(t);
+ }
+ if(typeof t.showPopover==='function'&&t.hasAttribute('popover')&&!t.matches(':popover-open')){
+  try{t.showPopover()}catch{t.removeAttribute('popover')}
+ }
+}
+function queueAchievementToast(id,test=false){
+ achievementToastQueue.push({id,test});showNextAchievementToast();
+}
 function showNextAchievementToast(){
- if(achievementToast||!achievementToastQueue.length)return;
- const a=ACHIEVEMENTS.find(x=>x.id===achievementToastQueue.shift());if(!a)return;
- const t=document.createElement('div');t.className='achievement-toast';t.setAttribute('role','status');const copy=document.createElement('div'),label=document.createElement('small'),title=document.createElement('strong');label.textContent='成就已解锁';title.textContent=a.name;copy.append(label,title);t.append(achievementImage(a),copy);achievementToast=t;placeAchievementToast();
- achievementToastTimer=setTimeout(()=>{t.remove();achievementToast=null;showNextAchievementToast()},3800);
+ if(achievementToast)return;
+ // Dequeue precisely once per notification, not once per find() predicate.
+ let entry,a;
+ while(achievementToastQueue.length&&!a){
+  entry=achievementToastQueue.shift();a=ACHIEVEMENTS.find(x=>x.id===entry.id);
+ }
+ if(!a)return;
+ const t=document.createElement('div');t.className='achievement-toast';t.setAttribute('role','status');
+ if(typeof t.showPopover==='function')t.setAttribute('popover','manual');
+ const copy=document.createElement('div'),label=document.createElement('small'),title=document.createElement('strong');
+ label.textContent=entry.test?'成就提示 · 测试':'成就已解锁';title.textContent=a.name;copy.append(label,title);
+ // A missing icon must never prevent the achievement text from being shown.
+ try{t.append(achievementImage(a))}catch{}
+ t.append(copy);achievementToast=t;placeAchievementToast();
+ achievementToastTimer=setTimeout(()=>{
+  t.remove();achievementToast=null;showNextAchievementToast();
+ },4500);
 }
 new MutationObserver(placeAchievementToast).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 function renderAchievements(){
@@ -53,7 +81,7 @@ function renderAchievements(){
 }
 function openAchievements(){renderAchievements();$('achievementDialog').showModal()}
 function resetAchievements(){if(!confirm('重置全部成就？六个游戏存档、场景配置和美术素材不会受到影响。'))return false;saveAchievements({});achievementToastQueue=[];clearTimeout(achievementToastTimer);achievementToast?.remove();achievementToast=null;if($('achievementDialog').open)renderAchievements();return true}
-function achievementEditorPanel(){const v=$('fileView');$('fileTitle').textContent='成就管理';v.replaceChildren();const info=document.createElement('p');info.textContent='当前浏览器：'+Object.keys(readAchievements()).length+' / '+ACHIEVEMENTS.length+' 已解锁。成就独立保存；以下图片可单独替换。';const reset=document.createElement('button');reset.textContent='重置全部成就';reset.onclick=()=>{if(resetAchievements())achievementEditorPanel()};v.append(info,reset);for(const a of ACHIEVEMENTS){const b=document.createElement('button');b.textContent='替换图片 · '+a.name;b.onclick=()=>assetPanel(achievementAssetId(a.id));v.append(b)}}
+function achievementEditorPanel(){const v=$('fileView');$('fileTitle').textContent='成就管理';v.replaceChildren();const info=document.createElement('p');info.textContent='当前浏览器：'+Object.keys(readAchievements()).length+' / '+ACHIEVEMENTS.length+' 已解锁。成就独立保存；以下图片可单独替换。';const reset=document.createElement('button');reset.textContent='重置全部成就';reset.onclick=()=>{if(resetAchievements())achievementEditorPanel()};const test=document.createElement('button');test.textContent='测试右下角成就提示';test.onclick=()=>queueAchievementToast('numberGenius',true);v.append(info,reset,test);for(const a of ACHIEVEMENTS){const b=document.createElement('button');b.textContent='替换图片 · '+a.name;b.onclick=()=>assetPanel(achievementAssetId(a.id));v.append(b)}}
 $('coverAchievements').onclick=openAchievements;
 $('achievementClose').onclick=()=>$('achievementDialog').close();
 window.addEventListener('storage',e=>{if(e.key===ACHIEVEMENT_KEY&&$('achievementDialog').open)renderAchievements()});
