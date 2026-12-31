@@ -218,3 +218,22 @@
 @keyframes sleep-question-emerge{from{opacity:0}to{opacity:1}}
 #safetyScissorsHint[hidden]{display:none!important}
 #safetyScissorsHint{position:absolute;border-radius:50%;transform:translate(-50%,-50%);background:#fff6d7;box-shadow:0 0 8px 3px #fff6d7aa,0 0 22px 8px #ffe9ad55;animation:safety-install-pulse 1.8s ease-in-out infinite}
+
+/* Profile achievements */
+#achievementDialog{width:min(920px,94vw);max-height:90dvh;overflow:auto;padding:24px;background:#191715;border:1px solid #766347;color:#e8ddca;border-radius:8px}
+#achievementDialog::backdrop{background:#080808bb}
+.achievement-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.achievement-header h2{margin:0 0 6px;font-size:26px}.achievement-header p{margin:0;color:#bcab91;font-size:13px}
+#achievementGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}
+.achievement-card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:9px;min-height:185px;padding:14px 10px;border:1px solid #725b3a;border-radius:4px;background:#2d251c}
+.achievement-card img{width:82px;height:82px;object-fit:contain}.achievement-card h3{font-size:15px;margin:0;color:#e7ca94}.achievement-card p{font-size:12px;line-height:1.5;margin:0;color:#c7b9a2}
+.achievement-card.locked{background:#171717;border-color:#353330;color:#726a60}.achievement-card.locked p{color:#77716a}
+.achievement-lock{position:relative;width:39px;height:32px;margin-top:25px;border:2px solid #71685c;border-radius:4px;background:#302c27}
+.achievement-lock:before{content:'';position:absolute;left:8px;top:-22px;width:19px;height:23px;border:3px solid #71685c;border-bottom:0;border-radius:14px 14px 0 0}
+.achievement-lock:after{content:'';position:absolute;width:5px;height:10px;background:#797065;left:15px;top:10px;border-radius:3px}
+.achievement-toast{position:fixed;right:22px;bottom:22px;z-index:99999;display:flex;align-items:center;gap:13px;width:min(320px,calc(100vw - 44px));padding:12px;background:#211b16;border:1px solid #a8854f;border-radius:5px;color:#efdfbf;box-shadow:0 5px 24px #000b;pointer-events:none;animation:achievement-pop 3.8s ease both}
+.achievement-toast img{width:56px;height:56px;object-fit:contain}.achievement-toast div{display:grid;gap:5px}.achievement-toast small{color:#c99f60;font-size:12px}.achievement-toast strong{font-size:17px}
+@keyframes achievement-pop{0%{opacity:0;transform:translateX(25px)}10%,88%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(15px)}}
+.modal-home{position:fixed;left:14px;bottom:14px;z-index:1001;padding:7px 12px;background:#191612cc;color:#d6c8b0;border:1px solid #766550;font-size:12px;opacity:.86}
+.modal-home:hover{opacity:1}
+@media(max-width:560px){#achievementDialog{padding:14px}#achievementGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.achievement-card{min-height:160px}.achievement-card img{width:68px;height:68px}}

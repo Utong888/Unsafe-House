@@ -2,7 +2,8 @@
 const STORY_BUBBLES={
  news:{name:'电视新闻 · 第一段',text:'本台最新消息：近期有一名涉嫌入室连环杀人的在逃犯人出没。',seconds:5,anchor:'tv'},
  news2:{name:'电视新闻 · 第二段',text:'请居民锁好门窗，注意安全。',seconds:4,anchor:'tv'},
- openingThought:{name:'开场 · 玩家心理',text:'居然发生了这种事……还是先把糖果找齐吧。',seconds:4,anchor:'player'},
+ openingThoughtLead:{name:'开场 · 玩家心理（第一段）',text:'真让人不安……不过今天是万圣节，孩子们应该快来敲门了。',seconds:4,anchor:'player'},
+ openingThought:{name:'开场 · 玩家心理（第二段）',text:'等等，我把糖果都放哪儿了？得先找齐才行。',seconds:4,anchor:'player'},
  escaped:{name:'狗窝脱身',text:'刚才那究竟是什么东西……还好逃出来了。',seconds:4,anchor:'player'},
  collected:{name:'糖果搜寻完成',text:'糖果终于找齐了……应该可以开始准备接待客人了。',seconds:4,anchor:'player'},
  knock:{name:'访客敲门',text:'咚咚咚！',seconds:3,anchor:'door'},
@@ -79,6 +80,7 @@ function loadMainStory(raw){
  for(const [k,min,max] of [['width',95,500],['fontSize',10,32],['opacity',10,100],['radius',0,30],['offsetY',-50,80]])cfg.skin[k]=num(raw?.skin?.[k],cfg.skin[k],min,max);
  for(const k of ['background','text','border'])if(/^#[0-9a-f]{6}$/i.test(raw?.skin?.[k]||''))cfg.skin[k]=raw.skin[k];
  for(const [id,b] of Object.entries(cfg.bubbles)){const r=raw?.bubbles?.[id];if(typeof r?.text==='string')b.text=r.text.slice(0,600);b.seconds=num(r?.seconds,b.seconds,1,20)}
+ if(cfg.bubbles.openingThought.text==='居然发生了这种事……还是先把糖果找齐吧。')cfg.bubbles.openingThought.text=STORY_BUBBLES.openingThought.text;
  // Migrate previously authored one-part news without losing the text.
  if(!raw?.bubbles?.news2&&typeof raw?.bubbles?.news?.text==='string'){
   const old=raw.bubbles.news.text.trim(),parts=splitOpeningNews(old);
@@ -114,7 +116,7 @@ function beginMainStory(mode='game',round=0,continuous=true){
  else if(mode==='safety'){mainStory.hasKnife=true;resetOpenings(true);beginSafetyPhase()}
  else if(mode==='game'||mode==='search'){
   mainStory.phase='intro';invalidateSearchMarkers();updateMainStoryHUD();
-  queueStoryBubble('news');queueStoryBubble('news2');queueStoryBubble('openingThought',finishGameIntro);
+  queueStoryBubble('news');queueStoryBubble('news2');queueStoryBubble('openingThoughtLead');queueStoryBubble('openingThought',finishGameIntro);
  }
 }
 function finishGameIntro(){
@@ -253,7 +255,7 @@ async function openVisitorDialog(round=0,preview=false){
   else if(!art){const temp=document.createElement('div');temp.className='visitor-placeholder';temp.textContent='访客近景 · 待替换美术';temp.dataset.appearance=appearance;stage.append(temp)}
   renderedAppearance=appearance;
   $('searchCandy').textContent='糖果 '+candyCount;
-  if(phase==='ending'){if(!preview){mainStory.phase='ended';mainStory.ending=result;updateMainStoryHUD()}renderStoryDialogue(stage,'visitor.ending',{restart:()=>finish(true)},{result:true,preview,content:{title:result==='dead'?'死亡结局':'游戏结束',body:result==='dead'?'你遭遇了怪物。':'你伤害了真正的孩童，被警察抓走。',choices:{restart:preview?'结束预览':'重新开始本局'}}});return}
+  if(phase==='ending'){if(!preview){if(result==='dead'&&chosen==='give')unlockAchievement('monsterLove');mainStory.phase='ended';mainStory.ending=result;updateMainStoryHUD()}renderStoryDialogue(stage,'visitor.ending',{restart:()=>finish(true)},{result:true,preview,content:{title:result==='dead'?'死亡结局':'游戏结束',body:result==='dead'?'你遭遇了怪物。':'你伤害了真正的孩童，被警察抓走。',choices:{restart:preview?'结束预览':'重新开始本局'}}});return}
   if(phase==='game'){renderNumberGame(stage,guessGame,completeGame);return}
   if(phase==='choice'){
    const choices=round===5?{play:v.playLabel}:{give:v.giveLabel,refuse:v.refuseLabel};
@@ -269,8 +271,8 @@ async function openVisitorDialog(round=0,preview=false){
   }
   const line=seq[page];renderStoryDialogue(stage,'visitor.line',{}, {content:{title:line.speaker,body:line.text,choices:{}},advance:()=>{if(locked||closed)return;page++;render()}})
  }
- function completeGame(outcome){if(phase!=='game'||!['win','lose'].includes(outcome))return;gameOutcome=outcome;if(!preview&&candyCount>0){candyCount--;updateCandyCount()}chosen='play';result='safe';if(!preview)recordVisitorChoice(round,'play');phase=outcome==='win'?'gameWin':'gameLose';page=0;appearance=v.giveAppearance||appearance;render()}
- function choose(action){if(phase!=='choice'||locked||closed)return;if(action==='play'){guessGame=createNumberGame();phase='game';render();return}if(action==='give'&&!preview){if(candyCount<=0)return;candyCount--;updateCandyCount()}chosen=action;result=visitorRule(round,action);rewardAvailable=preview?round===6&&action==='give':recordVisitorChoice(round,action);phase=action;page=0;const target=v[action+'Appearance'];if(target)appearance=target;
+ function completeGame(outcome){if(phase!=='game'||!['win','lose'].includes(outcome))return;gameOutcome=outcome;if(!preview&&candyCount>0){candyCount--;updateCandyCount()}chosen='play';result='safe';if(!preview){recordVisitorChoice(round,'play');if(outcome==='win')unlockAchievement('numberGenius')}phase=outcome==='win'?'gameWin':'gameLose';page=0;appearance=v.giveAppearance||appearance;render()}
+ function choose(action){if(phase!=='choice'||locked||closed)return;if(action==='play'){guessGame=createNumberGame();phase='game';render();return}if(action==='give'&&!preview){if(candyCount<=0)return;candyCount--;updateCandyCount()}chosen=action;result=visitorRule(round,action);if(!preview&&round===1&&action==='stab')unlockAchievement('youClicked');rewardAvailable=preview?round===6&&action==='give':recordVisitorChoice(round,action);phase=action;page=0;const target=v[action+'Appearance'];if(target)appearance=target;
   render()}
 
  async function finish(restart=false){if(closed)return;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);if(!preview&&shouldCloseVisitorDoor(round,result))closeVisitorFrontDoor();d.close();d.classList.remove('search-black','visitor-dialog');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
@@ -316,6 +318,7 @@ function renderNumberGame(stage,game,complete){
 // Module 3: use a shared nearest-target rule. No glows, even for the required targets.
 function safetyHint(){return mainStoryConfig.safety.hint}
 function beginSafetyPhase(){
+ const choices=mainStory.visitorChoices;if(mainStory.mode==='game'&&Array.from({length:8},(_,i)=>i).every(i=>Object.hasOwn(choices,i))){if(VISITOR_HUMANS.every(i=>['give','play'].includes(choices[i])))unlockAchievement('candyGiver');if([...VISITOR_MONSTERS].every(i=>choices[i]==='stab'))unlockAchievement('hunter')}
  mainStory.phase='safety';mainStory.safety.dogInitial=dogStory.status;enterDogSafety();invalidateSearchMarkers();$('hint').textContent=safetyHint();updateMainStoryHUD();
 }
 function safetyPoint(id){return mainStoryConfig.safety.points.find(p=>p.id===id)}
@@ -362,6 +365,7 @@ function renderSleepReview(stage,review,close){
  const index=review.index;
  const answer=value=>{
   if(review.finished||review.index!==index)return;
+  if(value==='yes'&&review.checks[index]?.passed===false&&Object.hasOwn(SAFETY_OPENING_NAMES,review.checks[index].id))unlockAchievement('liar');
   answerSleepReview(review,value);renderSleepReview(stage,review,close);
  };
  renderStoryDialogue(stage,'safety.check.'+review.checks[index].id,{yes:()=>answer('yes'),no:()=>answer('no')});
@@ -424,6 +428,7 @@ function openScissorsConfirmation(p){
 function openSleepConfirmation(){
  safetyModal('safety.sleep',(close,stage)=>({yes:async()=>{
    mainStory.safety.snapshot=safetySnapshot();
+   if(Object.values(mainStory.safety.snapshot.openings).some(v=>!v))unlockAchievement('careless');
    mainStory.safety.review=newSleepReview(mainStory.safety.snapshot);
    mainStory.phase='sleep-pending';updateMainStoryHUD();
    const d=$('sleepDialog'),bed={...safetyPoint('bed'),zoom:2.2,zoomMs:650};

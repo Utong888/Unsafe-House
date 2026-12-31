@@ -25,7 +25,7 @@ const DIALOGUE_DEFAULTS={
  'dog.defer':{name:'狗窝 · 开局不叫醒',title:'让它继续睡吧。',body:'',choices:{back:'返回'}},
  'dog.refused-night':{name:'狗窝 · 晚间不叫醒',title:'让它继续睡吧。',body:'',choices:{back:'返回'}},
  'dog.fed':{name:'狗窝 · 喂糖后',title:'它安静下来了。',body:'可是它的眼睛……',choices:{back:'返回'}},
- 'dog-death':{name:'结局 · 狗窝死亡',title:'死亡结局',body:'狗怪物袭击了你。',caption:'成就已解锁 · 名称待定',choices:{restart:'重新开始本局'}},
+ 'dog-death':{name:'结局 · 狗窝死亡',title:'死亡结局',body:'狗怪物袭击了你。',caption:'',choices:{restart:'重新开始本局'}},
  'window-death':{name:'结局 · 后院破窗',title:'死亡结局',body:'夜晚，后院无人守护。逃犯砸开窗户进入了房间。',caption:'后院破窗 · 结局测试',choices:{restart:'重新开始本局'}},
  'dog-protects':{name:'结局 · 狗怪物保护',title:'特殊剧情',body:'逃犯来到后院，狗怪物吞食了逃犯。',caption:'条件演示 · 不代表无条件通关',choices:{restart:'重新开始本局'}},
  'dog-ready':{name:'结局 · 后院安全',title:'后院安全状态已完成',body:'此次测试中逃犯没有到达后院。',caption:'最终结局仍需其余安全条件判定',choices:{restart:'重新开始本局'}}
@@ -43,7 +43,7 @@ function loadDialogue(raw){
  const skin={...DIALOGUE_SKIN},text={};
  const ranges=DIALOGUE_LAYOUT_RANGES;
  for(const [k,v] of Object.entries(raw?.skin||{})){if(ranges[k]&&Number.isFinite(v))skin[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));else if(typeof DIALOGUE_SKIN[k]==='string'&&typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))skin[k]=v;}
- for(const [id,d] of Object.entries(DIALOGUE_DEFAULTS)){let o=raw?.text?.[id];if(!o||typeof o!=='object')continue;let t={};for(const k of ['title','body','caption'])if(typeof o[k]==='string'&&Object.hasOwn(d,k))t[k]=o[k].slice(0,800);if(id==='safety.scissors'&&t.title==='剪刀怎么还放在这里……')delete t.title;t.choices={};for(const k of Object.keys(d.choices))if(typeof o.choices?.[k]==='string'&&o.choices[k].trim())t.choices[k]=o.choices[k].slice(0,100);text[id]=t;}
+ for(const [id,d] of Object.entries(DIALOGUE_DEFAULTS)){let o=raw?.text?.[id];if(!o||typeof o!=='object')continue;let t={};for(const k of ['title','body','caption'])if(typeof o[k]==='string'&&Object.hasOwn(d,k))t[k]=o[k].slice(0,800);if(id==='dog-death'&&t.caption==='成就已解锁 · 名称待定')t.caption='';if(id==='safety.scissors'&&t.title==='剪刀怎么还放在这里……')delete t.title;t.choices={};for(const k of Object.keys(d.choices))if(typeof o.choices?.[k]==='string'&&o.choices[k].trim())t.choices[k]=o.choices[k].slice(0,100);text[id]=t;}
  const layouts={};for(const [id,rawLayout] of Object.entries(raw?.layouts||{})){if(!Object.hasOwn(DIALOGUE_DEFAULTS,id)||!rawLayout||typeof rawLayout!=='object')continue;const l={};for(const [k,v] of Object.entries(rawLayout))if(ranges[k]&&Number.isFinite(v))l[k]=Math.max(ranges[k][0],Math.min(ranges[k][1],v));layouts[id]=l;}const dogEffects={...DOG_EFFECT_DEFAULTS};for(const [k,min,max] of [['seconds',2,60],['fadeMs',0,1000],['barHeight',3,24],['dangerOpacity',0,100]])if(Number.isFinite(raw?.dogEffects?.[k]))dogEffects[k]=Math.min(max,Math.max(min,raw.dogEffects[k]));for(const k of ['barColor','dangerColor'])if(/^#[0-9a-f]{6}$/i.test(raw?.dogEffects?.[k]||''))dogEffects[k]=raw.dogEffects[k];dialogueConfig={skin,text,layouts,dogEffects};
 }
 function dialogueText(id){const d=DIALOGUE_DEFAULTS[id]||{title:'',body:'',choices:{}};const o=dialogueConfig.text[id]||{};return {...d,...o,choices:{...d.choices,...o.choices}}}

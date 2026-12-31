@@ -45,7 +45,7 @@ function saveAllConfig(reason='编辑保存'){
 }
 function legacyJSON(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}
 function validateSnapshot(s){if(!s||s.version!==1||!s.scene||!s.assets||typeof s.assets!=='object'||Array.isArray(s.assets)||!s.materials||typeof s.materials!=='object'||Array.isArray(s.materials))throw Error('工程存档格式不完整')}
-function defaultImage(id){return id.startsWith('search_')||id.startsWith('opening_')?null:furnitureDefaults[id]||texture(id)}
+function defaultImage(id){if(id.startsWith('search_achievement_'))return achievementDefaultImage(id);return id.startsWith('search_')||id.startsWith('opening_')?null:furnitureDefaults[id]||texture(id)}
 async function decodeProjectAssets(assets){const next={};for(const [id,val] of Object.entries(assets||{})){
  if(!Object.hasOwn(materialDefs,id)&&!/^furniture_\d+$/.test(id))throw Error('当前程序不识别素材 '+id+'；请使用匹配版本');
  let url=val instanceof Blob?await blobData(val):val;

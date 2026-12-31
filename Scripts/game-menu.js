@@ -1,7 +1,7 @@
 // Player progress is separate from the editor's IndexedDB scene/asset backups.
 const RUN_SAVE_KEY='unsafe-house-play-saves-v1',RUN_SLOT_COUNT=6;
 const RUN_PHASES=new Set(['intro','search','arriving','knocking','knife','waiting','ready','safety']);
-let menuReady=false,menuWasRunning=false;
+let menuReady=false,menuWasRunning=false,coverResumeRunning=false,coverNested=false;
 const copyRun=x=>JSON.parse(JSON.stringify(x));
 function restoreRunBubble(b){
  if(!b)return null;
@@ -49,10 +49,10 @@ function loadGameRun(saved){
 const RUN_STAGE_LABEL={intro:'开场播报',search:'搜寻糖果',arriving:'访客到访',knocking:'门口访客',knife:'寻找小刀',waiting:'等待访客',ready:'等待访客',safety:'夜间安全检查'};
 function gameMenuButton(text,handler,disabled=false){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=disabled;b.onclick=handler;return b}
 function showGameCover(){
- running=false;keys.clear();hideStoryOverlays();$('coverContinue').hidden=!mainStory.started||!RUN_PHASES.has(mainStory.phase);const d=$('gameCover');if(!d.open)d.showModal();
+ const d=$('gameCover');if(d.open)return;coverResumeRunning=running;coverNested=$('searchDialog').open||$('sleepDialog').open;running=false;keys.clear();hideStoryOverlays();$('coverContinue').hidden=!mainStory.started||(!coverNested&&!RUN_PHASES.has(mainStory.phase));$('coverStart').disabled=!menuReady||coverNested;$('coverLoad').disabled=!menuReady||coverNested;$('coverDev').disabled=!menuReady||coverNested;d.showModal();
 }
 function markGameMenuReady(error=''){
- menuReady=true;$('coverStart').disabled=false;$('coverLoad').disabled=false;$('coverDev').hidden=!$('devBtn');$('coverDev').disabled=false;
+ menuReady=true;$('coverAchievements').disabled=false;$('mainMenuBtn').disabled=false;$('coverStart').disabled=false;$('coverLoad').disabled=false;$('coverDev').hidden=!$('devBtn');$('coverDev').disabled=false;
  $('coverStatus').textContent=error;$('gameSavesBtn').disabled=false;
 }
 function startNewGame(){
@@ -95,11 +95,13 @@ function renderGameSlots(message=''){
   row.append(actions);list.append(row);
  });
 }
-$('coverContinue').onclick=()=>{if(mainStory.started){$('gameCover').close();running=true;keys.clear();forceGameDraw=true}};
+$('coverContinue').onclick=()=>{if(mainStory.started){$('gameCover').close();running=coverNested?coverResumeRunning:true;keys.clear();forceGameDraw=true}};
 $('coverStart').onclick=startNewGame;
 $('coverLoad').onclick=openGameSaves;
 $('coverDev').onclick=()=>{if(typeof setDev==='function'){$('gameCover').close();setDev(true)}};
 $('gameSavesBtn').onclick=openGameSaves;
+function returnToGameCover(){if(!menuReady||searchTransitionBusy&&!$('searchDialog').open||typeof dev!=='undefined'&&dev||$('searchDialog').classList.contains('search-black')||$('searchStage').inert)return;showGameCover()}
+for(const id of ['mainMenuBtn','searchHome','sleepHome'])$(id).onclick=returnToGameCover;
 $('saveClose').onclick=()=>closeGameSaves();
 $('saveReturnCover').onclick=()=>{closeGameSaves(false);showGameCover()};
 $('gameCover').oncancel=e=>e.preventDefault();
