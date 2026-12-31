@@ -11,7 +11,7 @@ function buildNightEnding(snapshot,layout){
  const finish=(id)=>({actions,id});
  const enter=(point)=>{const hall=point[1]>380?[[505,point[1]],[505,355]]:[];move([point,...hall,[480,325],[390,297],[325,297],bed],68);pause(bed,'','impact',900)};
  const closed=id=>snapshot.openings[id]===true;
- actions.push({type:'dark',duration:1500});
+ actions.push({type:'dark',duration:350});
  move([[front[0]+22,front[1]]]);pause(front,'咔哒……','knock');
  if(!closed('frontDoor')){enter(front);return finish('night.front')}
  move([[800,front[1]],[800,50],[living[0],50]]);pause(living,'……','knock');
@@ -40,15 +40,20 @@ function buildNightEnding(snapshot,layout){
   if(snapshot.scissorsStored){
    move([[front[0]+25,front[1]],[950,front[1]]],185);return finish('night.safe');
   }
-  pause(alarm,'……','silence',1100);enter([front[0]-45,front[1]]);return finish('night.scissors');
+  if(snapshot.scissorsLocation==='kitchen'&&layout.kitchen){
+   move([alarm,[530,345],[505,365],[505,420],layout.kitchen]);
+   pause(layout.kitchen,'……','',850);
+   move([[505,420],[505,365],[530,345],alarm]);
+  }
+  pause(alarm,'咔嚓！','alarm-off',1100);enter(alarm);return finish('night.scissors');
  }
  enter([front[0]-45,front[1]]);return finish('night.alarm');
 }
 function nightLayout(){
  const midpoint=id=>{const [x,y,a,b]=openings.find(o=>o.id===id).segment;return [(x+a)/2,(y+b)/2]};
  const kennel=MAP.objects.find(o=>o[0]==='狗窝'),bed=MAP.objects.find(o=>o[0]==='床');
- const alarm=safetyPoint('alarm');
- return {front:midpoint('frontDoor'),living:midpoint('livingWindow'),bedroom:midpoint('bedroomWindow'),back:midpoint('backDoor'),dog:[kennel[1]+kennel[3]/2,kennel[2]+kennel[4]],bed:[bed[1]+bed[3]/2,bed[2]+bed[4]/2],alarm:[alarm.x,alarm.y],yard:MAP.rooms?.find(r=>r[0]==='后院')?.slice(1,5)||[40,40,640,570]};
+ const alarm=safetyPoint('alarm'),kitchen=safetyPoint('scissorsKitchen');
+ return {front:midpoint('frontDoor'),living:midpoint('livingWindow'),bedroom:midpoint('bedroomWindow'),back:midpoint('backDoor'),dog:[kennel[1]+kennel[3]/2,kennel[2]+kennel[4]],bed:[bed[1]+bed[3]/2,bed[2]+bed[4]/2],alarm:[alarm.x,alarm.y],alarmZ:alarm.z||0,kitchen:[kitchen.x,kitchen.y],yard:MAP.rooms?.find(r=>r[0]==='后院')?.slice(1,5)||[40,40,640,570]};
 }
 function nightPath(from,points){
  const segments=[];let total=0,p=from;
@@ -87,12 +92,13 @@ function nightSoundEngine(){
   else if(kind==='bark'){for(let i=0;i<4;i++){tone(175,.17,i*.32,'sawtooth',.07,76);tone(320,.12,i*.32,'triangle',.035,100)}}
   else if(kind==='knock'){tone(96,.15,0,'triangle',.065,45);tone(95,.12,.24,'triangle',.05,45)}
   else if(kind==='impact'){tone(70,.35,0,'triangle',.10,28)}
+  else if(kind==='snip'){tone(900,.065,0,'triangle',.08,260);tone(430,.10,.06,'triangle',.04,120)}
  },close(){stop();if(audio)audio.close().catch(()=>{})}};
 }
 function startNightEnding(stage,snapshot,close){
- const plan=buildNightEnding(snapshot,nightLayout()),audio=nightSoundEngine(),dialog=$('sleepDialog'),mode=mainStory.mode;
+ const layout=nightLayout(),plan=buildNightEnding(snapshot,layout),audio=nightSoundEngine(),dialog=$('sleepDialog'),mode=mainStory.mode;
  mainStory.phase='night-ending';mainStory.active=null;mainStory.queued=[];updateMainStoryHUD();keys.clear();
- dialog.classList.add('night-ending');
+ dialog.classList.add('night-ending');dialog.classList.remove('sleep-zoom','sleep-dark');
  const film=document.createElement('canvas');film.width=1120;film.height=720;film.className='night-film';film.setAttribute('aria-label','夜间结局动画');stage.append(film);
  const g=film.getContext('2d'),still=document.createElement('canvas');still.width=1120;still.height=720;
  // Use the same renderer and configured scene assets, even when the live view uses WebGL.
@@ -103,7 +109,7 @@ function startNightEnding(stage,snapshot,close){
   lightingPreview=true;lightingConfig={...priorLight,enabled:true,indoor:.48,outdoor:.52,pumpkin:false,lights:priorLight.lights.map(l=>({...l,enabled:false}))};invalidateLight();draw(true);
   unlit.getContext('2d').drawImage(canvas,0,0);
  }finally{player=priorPlayer;debug=priorDebug;lightingConfig=priorLight;lightingPreview=priorPreview;invalidateLight();forceGameDraw=true}
- const tracks={intruder:[],dog:[]},stepIndex={intruder:0,dog:0};let index=0,started=null,lastTime=null,elapsed=0,clock=0,action=null,path=null,dogPath=null,nextStep=0,nextDogStep=0,nextBark=0,dark=0,done=false;
+ const tracks={intruder:[],dog:[]},stepIndex={intruder:0,dog:0};let index=0,started=null,lastTime=null,elapsed=0,clock=0,action=null,path=null,dogPath=null,nextStep=0,nextDogStep=0,nextBark=0,nextAlarm=0,alarmOn=false,dark=1,done=false;
  const add=(actor,p,speed,born)=>{
   if(!p)return;
   const list=tracks[actor],last=list.at(-1);
@@ -111,13 +117,20 @@ function startNightEnding(stage,snapshot,close){
   const lifetime=actor==='dog'||speed>150?1050:1750;
   list.push({...p,born,lifetime,step:stepIndex[actor]++});
  };
- function setup(a){action=a;elapsed=0;nextStep=0;nextDogStep=0;path=a.points?nightPath(a.from,a.points):null;dogPath=a.dogPoints?nightPath(a.dogFrom,a.dogPoints):null;if(a.sound)audio.play(a.sound);nextBark=0}
+ function setup(a){action=a;elapsed=0;nextStep=0;nextDogStep=0;path=a.points?nightPath(a.from,a.points):null;dogPath=a.dogPoints?nightPath(a.dogFrom,a.dogPoints):null;if(a.sound==='alarm'){alarmOn=true;nextAlarm=clock}
+  else if(a.sound==='alarm-off'){alarmOn=false;audio.play('silence');audio.play('snip')}
+  else if(a.sound)audio.play(a.sound);nextBark=0}
  function cue(point,label){if(!label||!point)return;const [x,y]=project(...point);g.save();g.font=label==='！'?'bold 38px system-ui':'bold 21px system-ui';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#180d0d';g.strokeText(label,x,y-25);g.fillStyle=label==='！'?'#ffd47d':'#edc9a6';g.fillText(label,x,y-25);g.restore()}
  function paint(){
   g.clearRect(0,0,1120,720);g.drawImage(still,0,0);g.globalAlpha=dark;g.drawImage(unlit,0,0);g.globalAlpha=1;g.fillStyle='rgba(5,8,17,'+(.40*dark)+')';g.fillRect(0,0,1120,720);
   for(const [actor,points] of Object.entries(tracks)){
    tracks[actor]=points.filter(p=>clock-p.born<p.lifetime);
    for(const p of tracks[actor])nightFootprint(g,p,actor,p.step,nightTrailAlpha(clock-p.born,p.lifetime));
+  }
+  if(alarmOn){
+   const [x,y]=project(layout.alarm[0],layout.alarm[1],flat?0:layout.alarmZ),pulse=.67+.33*Math.sin(clock/115);
+   const glow=g.createRadialGradient(x,y,2,x,y,57);glow.addColorStop(0,'rgba(255,52,33,'+pulse+')');glow.addColorStop(.32,'rgba(238,24,17,'+(.36*pulse)+')');glow.addColorStop(1,'rgba(170,0,0,0)');
+   g.save();g.fillStyle=glow;g.fillRect(x-57,y-57,114,114);g.fillStyle='#ff493d';g.beginPath();g.arc(x,y,3.8,0,Math.PI*2);g.fill();g.restore();
   }
   if(action?.type==='pause')cue(action.point,action.cue);
   if(action?.type==='chase'&&dogPath){
@@ -138,7 +151,7 @@ function startNightEnding(stage,snapshot,close){
   if(done||!film.isConnected||!dialog.open){audio.close();return}
   if(started===null){started=now;lastTime=now;setup(plan.actions[0])}
   const dt=Math.min(80,Math.max(0,now-lastTime));lastTime=now;elapsed+=dt;clock+=dt;
-  if(action.type==='dark')dark=Math.min(1,elapsed/action.duration);
+  if(alarmOn&&clock>=nextAlarm){audio.play('alarm');nextAlarm=clock+2100}
   if(path){
    const delay=action.intruderDelay||0,travelTime=Math.max(0,elapsed-delay),dist=Math.min(path.total,travelTime*action.speed/1000);
    const spacing=action.speed>150?23:20;

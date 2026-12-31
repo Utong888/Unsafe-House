@@ -200,3 +200,21 @@
 #gameSaves button:disabled,.cover-menu button:disabled{opacity:.38;cursor:not-allowed}
 #gameSaveStatus{font-size:13px;color:#e3c28f;min-height:18px;margin:16px 0 8px}
 @media(max-width:560px){.game-slot{flex-direction:column;align-items:stretch}.game-slot-actions{justify-content:flex-start}#gameSaves{padding:14px}}
+
+/* Visitor scene: no debug round label; the ominous final choice arrives last. */
+#searchDialog.visitor-dialog #searchTitle{display:none}
+#searchDialog.visitor-dialog [data-choice=stab]{background-image:none;background-color:#842723;border-color:#bf5e50;color:#fff0e9}
+#searchDialog.visitor-dialog [data-choice=stab]:hover:not(:disabled){background-color:#a5372e}
+#searchDialog.visitor-dialog [data-choice=stab]:active:not(:disabled){background-color:#611c19}
+#searchDialog.visitor-dialog .story-actions button:disabled:not([data-choice=stab]){opacity:.58;cursor:default}
+#searchDialog.visitor-dialog .visitor-stab-hidden{display:none!important}
+#searchDialog.visitor-dialog .visitor-stab-reveal{animation:visitor-stab-emerge 1s ease both}
+@keyframes visitor-stab-emerge{from{opacity:0;filter:brightness(.45)}to{opacity:1;filter:brightness(1)}}
+/* Sleep confirmation stays on the enlarged overhead map. */
+#sleepDialog::backdrop{transition:background .9s ease}
+#sleepDialog.sleep-zoom:not(.sleep-dark)::backdrop{background:#0002}
+#sleepDialog.sleep-zoom.sleep-dark::backdrop{background:rgba(5,8,17,.74)}
+#sleepDialog.sleep-review:not(.night-ending) .story-dialogue{animation:sleep-question-emerge .65s ease both}
+@keyframes sleep-question-emerge{from{opacity:0}to{opacity:1}}
+#safetyScissorsHint[hidden]{display:none!important}
+#safetyScissorsHint{position:absolute;border-radius:50%;transform:translate(-50%,-50%);background:#fff6d7;box-shadow:0 0 8px 3px #fff6d7aa,0 0 22px 8px #ffe9ad55;animation:safety-install-pulse 1.8s ease-in-out infinite}

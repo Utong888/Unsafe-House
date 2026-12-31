@@ -45,7 +45,7 @@ const SAFETY_POINT_DEFAULTS=[
  {id:'mailbox',name:'邮箱',x:733,y:114,range:44,text:'邮箱里有一个家庭报警器。',empty:'邮箱里什么也没有。',taken:'报警器已经拿走了。'},
  {id:'alarm',name:'报警器安装位置',x:669,y:319,range:33,z:17,w:21,h:27,text:'报警器装好了。',empty:'这面墙没什么特别的。',taken:'报警器已经安装好了。'},
  {id:'scissors',name:'茶几上的剪刀',x:534,y:219,range:52,z:20,w:24,h:17,text:'就先放在卧室吧。',taken:'已经带回卧室了。'},
- {id:'scissorsKitchen',name:'厨房里的剪刀',x:628,y:410,range:48,z:30,w:24,h:17,text:'放回厨房吧。'},
+ {id:'scissorsKitchen',name:'厨房里的剪刀',x:628,y:410,range:48,z:30,w:24,h:17,text:'还是先放回厨房吧。',taken:'剪刀放回厨房了。'},
  {id:'bed',name:'床',x:310,y:320,range:36,text:''},
  {id:'tv',name:'电视机',x:502,y:110,range:43,text:'这么晚了，电视节目也结束了。'},
  {id:'sofa',name:'沙发',x:470,y:225,range:37,text:'还是回卧室睡吧。'},
@@ -236,11 +236,11 @@ function storyInteract(){
  if(mainStory.phase==='knife'){const k=mainStoryConfig.knife;if(Math.hypot(player.x-k.x,player.y-k.y)<=k.range){mainStory.hasKnife=true;if(mainStory.active?.id==='knife')mainStory.active=null;mainStory.queued=mainStory.queued.filter(q=>q.id!=='knife');queueStoryBubble('armed');scheduleNextVisitor(mainStory.round);return true}}
  return false
 }
-function mainStoryPrompt(){if(mainStory.phase==='safety')return nearestSafetyTarget()?.id==='bed'?'E · 与床交互':'';if(mainStory.phase==='knocking'){const o=openings.find(o=>o.id==='frontDoor');if(o&&openingDistance(o)<=o.config.range)return 'E · 开门接待访客'}if(mainStory.phase==='knife'){const k=mainStoryConfig.knife;if(Math.hypot(player.x-k.x,player.y-k.y)<=k.range)return 'E · 拿起小刀'}return ''}
+function mainStoryPrompt(){if(mainStory.phase==='safety'){if(mainStory.safety.scissorsLocation==='carryingKitchen')return nearScissorsKitchen()?'E · 放回剪刀':'';return nearestSafetyTarget()?.id==='bed'?'E · 与床交互':'';}if(mainStory.phase==='knocking'){const o=openings.find(o=>o.id==='frontDoor');if(o&&openingDistance(o)<=o.config.range)return 'E · 开门接待访客'}if(mainStory.phase==='knife'){const k=mainStoryConfig.knife;if(Math.hypot(player.x-k.x,player.y-k.y)<=k.range)return 'E · 拿起小刀'}return ''}
 function shouldCloseVisitorDoor(round,result){return round!==7||result!=='safe'}
 async function openVisitorDialog(round=0,preview=false){
  const d=$('searchDialog'),stage=$('searchStage'),close=$('searchClose');if(d.open||searchTransitionBusy)return;
- searchTransitionBusy=true;const wasRunning=running;running=false;keys.clear();hideStoryOverlays();if(!preview)mainStory.phase='visiting';updateMainStoryHUD();const v=mainStoryConfig.visitors[round];let page=0,phase='intro',locked=false,closed=false,appearance=1,renderedAppearance=0,chosen=null,gameOutcome=null,result=null,rewardAvailable=false,rewardPlayed=false,guessGame=null;
+ searchTransitionBusy=true;d.classList.add('visitor-dialog');const wasRunning=running;running=false;keys.clear();hideStoryOverlays();if(!preview)mainStory.phase='visiting';updateMainStoryHUD();const v=mainStoryConfig.visitors[round];let page=0,phase='intro',locked=false,closed=false,appearance=1,renderedAppearance=0,chosen=null,gameOutcome=null,result=null,rewardAvailable=false,rewardPlayed=false,guessGame=null;
  $('searchTitle').textContent=(preview?'预览 · ':'')+v.time+' · '+v.name;$('searchNote').textContent='';close.hidden=true;close.disabled=true;close.style.display='none';stage.inert=false;
  function render(){const seq=(['give','refuse','stab','gameWin','gameLose'].includes(phase)&&!v[phase].length)?[{speaker:'',text:'（结果演出待填写）',appearance:0}]:(v[phase]||[]);if(phase==='intro'&&page>=seq.length){phase='choice';page=0;if(v.choiceAppearance)appearance=v.choiceAppearance;render();return}
   if(['give','refuse','stab','reward','gameWin','gameLose'].includes(phase)&&page>=seq.length){
@@ -252,21 +252,32 @@ async function openVisitorDialog(round=0,preview=false){
   if(actual){const im=document.createElement('img'),r=v.appearanceLayout[actual-1];im.className='visitor-actor'+(renderedAppearance!==appearance?' actor-enter':'');im.src=overrides[visitorAsset(round,actual)];im.alt=v.name;im.dataset.appearance=appearance;im.dataset.assetAppearance=actual;Object.assign(im.style,{left:r.x+'%',top:r.y+'%',width:r.w+'%',height:r.h+'%'});stage.append(im)}
   else if(!art){const temp=document.createElement('div');temp.className='visitor-placeholder';temp.textContent='访客近景 · 待替换美术';temp.dataset.appearance=appearance;stage.append(temp)}
   renderedAppearance=appearance;
-  $('searchCandy').textContent='糖果 '+candyCount+(mainStory.hasKnife?' · 小刀 ✓':'');
+  $('searchCandy').textContent='糖果 '+candyCount;
   if(phase==='ending'){if(!preview){mainStory.phase='ended';mainStory.ending=result;updateMainStoryHUD()}renderStoryDialogue(stage,'visitor.ending',{restart:()=>finish(true)},{result:true,preview,content:{title:result==='dead'?'死亡结局':'游戏结束',body:result==='dead'?'你遭遇了怪物。':'你伤害了真正的孩童，被警察抓走。',choices:{restart:preview?'结束预览':'重新开始本局'}}});return}
   if(phase==='game'){renderNumberGame(stage,guessGame,completeGame);return}
-  if(phase==='choice'){const choices=round===5?{play:v.playLabel}:{give:v.giveLabel,refuse:v.refuseLabel};if(round>0&&(preview||mainStory.hasKnife))choices.stab=v.stabLabel;const handlers=Object.fromEntries(Object.keys(choices).map(k=>[k,()=>choose(k)]));renderStoryDialogue(stage,'visitor.choice',handlers,{content:{title:'',body:'',choices}});const give=stage.querySelector('[data-choice=give]');if(give&&!preview&&candyCount<=0)give.disabled=true;return}
+  if(phase==='choice'){
+   const choices=round===5?{play:v.playLabel}:{give:v.giveLabel,refuse:v.refuseLabel};
+   const armed=round>0&&(preview||mainStory.hasKnife);if(armed)choices.stab=v.stabLabel;
+   const handlers=Object.fromEntries(Object.keys(choices).map(k=>[k,()=>choose(k)]));
+   const block=renderStoryDialogue(stage,'visitor.choice',handlers,{content:{title:'',body:'',choices}});
+   const buttons=[...block.querySelectorAll('.story-actions button')],stab=block.querySelector('[data-choice=stab]');
+   const enable=()=>{if(closed||phase!=='choice'||!block.isConnected)return;locked=false;buttons.forEach(b=>b.disabled=b.dataset.choice==='give'&&!preview&&candyCount<=0)};
+   if(stab){locked=true;buttons.forEach(b=>b.disabled=true);stab.classList.add('visitor-stab-hidden');
+    setTimeout(()=>{if(closed||phase!=='choice'||!block.isConnected)return;stab.classList.remove('visitor-stab-hidden');stab.classList.add('visitor-stab-reveal');setTimeout(enable,1000)},700);
+   }else enable();
+   return
+  }
   const line=seq[page];renderStoryDialogue(stage,'visitor.line',{}, {content:{title:line.speaker,body:line.text,choices:{}},advance:()=>{if(locked||closed)return;page++;render()}})
  }
  function completeGame(outcome){if(phase!=='game'||!['win','lose'].includes(outcome))return;gameOutcome=outcome;if(!preview&&candyCount>0){candyCount--;updateCandyCount()}chosen='play';result='safe';if(!preview)recordVisitorChoice(round,'play');phase=outcome==='win'?'gameWin':'gameLose';page=0;appearance=v.giveAppearance||appearance;render()}
  function choose(action){if(phase!=='choice'||locked||closed)return;if(action==='play'){guessGame=createNumberGame();phase='game';render();return}if(action==='give'&&!preview){if(candyCount<=0)return;candyCount--;updateCandyCount()}chosen=action;result=visitorRule(round,action);rewardAvailable=preview?round===6&&action==='give':recordVisitorChoice(round,action);phase=action;page=0;const target=v[action+'Appearance'];if(target)appearance=target;
   render()}
 
- async function finish(restart=false){if(closed)return;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);if(!preview&&shouldCloseVisitorDoor(round,result))closeVisitorFrontDoor();d.close();d.classList.remove('search-black');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
+ async function finish(restart=false){if(closed)return;closed=true;locked=true;d.classList.add('search-black');stage.inert=true;await searchWait(250);if(!preview&&shouldCloseVisitorDoor(round,result))closeVisitorFrontDoor();d.close();d.classList.remove('search-black','visitor-dialog');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;keys.clear();searchTransitionBusy=false;forceGameDraw=true;
   if(!preview&&restart){const mode=mainStory.mode,wasContinuous=mainStory.continuous;if(mode==='visitor'&&typeof setModuleTest==='function'){setDev(true);setModuleTest('visitor',testDogState,null,round,wasContinuous,testPriorGood)}else{resetSearchProgress();player={...MAP.spawn};resetOpenings();beginMainStory('game')}return}
   if(!preview){leaveVisitor(chosen==='stab'&&visitorIsMonster(round));queueVisitorThoughts(round,chosen||phase,gameOutcome);if(round===0&&!mainStory.firstDeparture){mainStory.firstDeparture=true;mainStory.phase='knife';queueStoryBubble('knife');$('hint').textContent='第一位访客已离开。前往厨房寻找小刀。'}else scheduleNextVisitor(round);updateMainStoryHUD()}updateSearchPrompt()
  }
- close.onclick=()=>{};d.oncancel=e=>{e.preventDefault();if(preview)finish()};d.onclose=()=>{stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;searchTransitionBusy=false;hideStoryOverlays()};
+ close.onclick=()=>{};d.oncancel=e=>{e.preventDefault();if(preview)finish()};d.onclose=()=>{d.classList.remove('visitor-dialog');stage.classList.remove('visitor-stage');stage.inert=false;running=wasRunning;searchTransitionBusy=false;hideStoryOverlays()};
  d.style.setProperty('--search-fade','250ms');d.classList.remove('dog-danger');d.classList.add('search-black');d.showModal();render();await searchWait(30);d.classList.remove('search-black');if(preview){close.hidden=false;close.disabled=false;close.style.display='';close.onclick=finish}
 }
 
@@ -313,7 +324,7 @@ function nearestSafetyTarget(){
  for(const o of openings){const distance=openingDistance(o);if(distance<=o.config.range)candidates.push({id:o.id,kind:'opening',distance,opening:o})}
  const dog=searchPoints.find(p=>p.id==='doghouse');
  if(dog?.enabled){const distance=searchDistance(dog);if(distance<=dog.range)candidates.push({id:'doghouse',kind:'dog',distance,point:dog})}
- for(const p of mainStoryConfig.safety.points){if(p.id==='scissors'&&mainStory.safety.scissorsLocation!=='table'||p.id==='scissorsKitchen'&&mainStory.safety.scissorsLocation!=='kitchen')continue;const distance=Math.hypot(player.x-p.x,player.y-p.y);if(p.enabled&&distance<=p.range)candidates.push({id:p.id,kind:'point',point:p,distance})}
+ for(const p of mainStoryConfig.safety.points){if(p.id==='scissors'&&mainStory.safety.scissorsLocation!=='table'||p.id==='scissorsKitchen'&&!['kitchen','carryingKitchen'].includes(mainStory.safety.scissorsLocation))continue;const distance=Math.hypot(player.x-p.x,player.y-p.y);if(p.enabled&&distance<=p.range)candidates.push({id:p.id,kind:'point',point:p,distance})}
  return candidates.sort((a,b)=>a.distance-b.distance)[0];
 }
 function nearSafetyBed(){return nearestSafetyTarget()?.id==='bed'}
@@ -347,7 +358,7 @@ function answerSleepReview(review,answer){
 }
 function renderSleepReview(stage,review,close){
  stage.replaceChildren();
- if(review.finished){startNightEnding(stage,mainStory.safety.snapshot,close);return}
+ if(review.finished){searchCamera(safetyPoint('bed'),false);startNightEnding(stage,mainStory.safety.snapshot,close);return}
  const index=review.index;
  const answer=value=>{
   if(review.finished||review.index!==index)return;
@@ -355,7 +366,14 @@ function renderSleepReview(stage,review,close){
  };
  renderStoryDialogue(stage,'safety.check.'+review.checks[index].id,{yes:()=>answer('yes'),no:()=>answer('no')});
 }
+function nearScissorsKitchen(){const p=safetyPoint('scissorsKitchen');return !!p&&Math.hypot(player.x-p.x,player.y-p.y)<=p.range}
 function interactSafety(){
+ const safety=mainStory.safety;
+ if(safety.scissorsLocation==='carryingKitchen'){
+  if(nearScissorsKitchen()){safety.scissorsLocation='kitchen';showSafetyBubble(safetyPoint('scissorsKitchen').taken||'剪刀放回厨房了。');updateMainStoryHUD()}
+  else showSafetyBubble('还是先放回厨房吧。');
+  return true;
+ }
  const t=nearestSafetyTarget();if(!t){$('hint').textContent=safetyHint();return true}
  if(t.kind==='opening'){if(changeOpening(t.opening))showSafetyBubble(mainStoryConfig.safety.openingText[t.id][t.opening.open?'open':'closed']);return true}
  if(t.kind==='dog'){openSearchDialog(t.point);return true}
@@ -377,9 +395,9 @@ function interactSafety(){
 // Separate visual layer from the interaction ranges; works in Canvas and GPU modes.
 function paintSafetyProps(){
  const root=$('safetyProps');if(!root)return;
- const visible=(running||$('sleepDialog')?.open)&&!searchTransitionBusy&&!document.hidden;
+ const visible=(running||$('sleepDialog')?.open)&&!$('sleepDialog')?.classList.contains('sleep-zoom')&&!searchTransitionBusy&&!document.hidden;
  root.hidden=!visible;if(!visible)return;
- const s=mainStory.safety,items=[['scissors',!s.scissorsStored],['alarm',s.alarmInstalled]];
+ const s=mainStory.safety,items=[['scissors',!s.scissorsStored&&s.scissorsLocation!=='carryingKitchen'],['alarm',s.alarmInstalled]];
  const view=window.gpuActive?$('gpuMap'):canvas,scale=(view||canvas).getBoundingClientRect().width/1120;
  for(const [id,show] of items){
   const node=$('safetyProp-'+id),p=safetyPoint(id==='scissors'&&s.scissorsLocation==='kitchen'?'scissorsKitchen':id);node.hidden=!show;if(!show)continue;
@@ -387,26 +405,31 @@ function paintSafetyProps(){
   if(node.dataset.art!==url){node.dataset.art=url;node.replaceChildren();if(url){const im=document.createElement('img');im.src=url;im.alt='';node.append(im)}else{node.textContent=id==='scissors'?'✂':'▣';}}
   node.style.width=p.w*scale+'px';node.style.height=p.h*scale+'px';node.style.fontSize=Math.min(p.w,p.h)*scale+'px';placeStoryElement(node,project(p.x,p.y,flat?0:p.z))
  }
- const hint=$('safetyAlarmHint'),alarm=safetyPoint('alarm');if(hint){hint.hidden=!(mainStory.phase==='safety'&&s.alarmTaken&&!s.alarmInstalled);if(!hint.hidden){const size=15*scale;hint.style.width=size+'px';hint.style.height=size+'px';placeStoryElement(hint,project(alarm.x,alarm.y,flat?0:alarm.z))}}
+ const hint=$('safetyAlarmHint'),alarm=safetyPoint('alarm');if(hint){hint.hidden=!(mainStory.phase==='safety'&&s.alarmTaken&&!s.alarmInstalled&&s.scissorsLocation!=='carryingKitchen');if(!hint.hidden){const size=15*scale;hint.style.width=size+'px';hint.style.height=size+'px';placeStoryElement(hint,project(alarm.x,alarm.y,flat?0:alarm.z))}}
+ const kitchenHint=$('safetyScissorsHint'),kitchen=safetyPoint('scissorsKitchen');
+ if(kitchenHint){kitchenHint.hidden=!(mainStory.phase==='safety'&&s.scissorsLocation==='carryingKitchen');if(!kitchenHint.hidden){const size=15*scale;kitchenHint.style.width=size+'px';kitchenHint.style.height=size+'px';placeStoryElement(kitchenHint,project(kitchen.x,kitchen.y,flat?0:kitchen.z))}}
  const inventory=$('alarmHUD');if(inventory){inventory.hidden=!s.alarmTaken||s.alarmInstalled;const img=inventory.querySelector('img'),url=overrides[SAFETY_PROP_ASSETS.inventory]||'';img.hidden=!url;if(url&&img.getAttribute('src')!==url)img.src=url}
 }
 function safetyModal(node,handlers,afterClose){
  const d=$('sleepDialog');if(!d||d.open||searchTransitionBusy||!running)return;
  const wasRunning=running;running=false;keys.clear();hideStoryOverlays();
  const stage=$('sleepStage');let closed=false;
- function close(){if(closed)return;closed=true;d.classList.remove('sleep-review','night-ending');d.close();running=wasRunning;keys.clear();$('hint').textContent=safetyHint();updateMainStoryHUD();afterClose?.()}
- d.classList.remove('sleep-review');d.oncancel=e=>{e.preventDefault();if(!$('sleepDialog').classList.contains('sleep-review'))close()};d.onclose=()=>{d.classList.remove('sleep-review','night-ending');if(!closed){closed=true;running=wasRunning;keys.clear();afterClose?.()}};
+ function close(){if(closed)return;closed=true;d.classList.remove('sleep-review','sleep-zoom','sleep-dark','night-ending');searchCamera(safetyPoint('bed'),false);d.close();running=wasRunning;keys.clear();$('hint').textContent=safetyHint();updateMainStoryHUD();afterClose?.()}
+ d.classList.remove('sleep-review');d.oncancel=e=>{e.preventDefault();if(!$('sleepDialog').classList.contains('sleep-review'))close()};d.onclose=()=>{d.classList.remove('sleep-review','sleep-zoom','sleep-dark','night-ending');searchCamera(safetyPoint('bed'),false);if(!closed){closed=true;running=wasRunning;keys.clear();afterClose?.()}};
  stage.replaceChildren();renderStoryDialogue(stage,node,handlers(close,stage));d.showModal();
 }
 function openScissorsConfirmation(p){
- safetyModal('safety.scissors',close=>({bedroom:()=>{mainStory.safety.scissorsStored=true;mainStory.safety.scissorsLocation='bedroom';close();showSafetyBubble(safetyPoint('scissors').text)},kitchen:()=>{mainStory.safety.scissorsStored=false;mainStory.safety.scissorsLocation='kitchen';close();showSafetyBubble(safetyPoint('scissorsKitchen').text)}}));
+ safetyModal('safety.scissors',close=>({bedroom:()=>{mainStory.safety.scissorsStored=true;mainStory.safety.scissorsLocation='bedroom';close();showSafetyBubble(safetyPoint('scissors').text)},kitchen:()=>{mainStory.safety.scissorsStored=false;mainStory.safety.scissorsLocation='carryingKitchen';close();showSafetyBubble('还是先放回厨房吧。')}}));
 }
 function openSleepConfirmation(){
- safetyModal('safety.sleep',(close,stage)=>({yes:()=>{
+ safetyModal('safety.sleep',(close,stage)=>({yes:async()=>{
    mainStory.safety.snapshot=safetySnapshot();
    mainStory.safety.review=newSleepReview(mainStory.safety.snapshot);
    mainStory.phase='sleep-pending';updateMainStoryHUD();
-   $('sleepDialog').classList.add('sleep-review');
-   renderSleepReview(stage,mainStory.safety.review,close);
+   const d=$('sleepDialog'),bed={...safetyPoint('bed'),zoom:2.2,zoomMs:650};
+   d.classList.add('sleep-review','sleep-zoom');stage.replaceChildren();
+   searchCamera(bed,true);await searchWait(650);
+   if(!d.open)return;d.classList.add('sleep-dark');await searchWait(950);
+   if(!d.open)return;renderSleepReview(stage,mainStory.safety.review,close);
  },no:close}),()=>{mainStory.phase='safety';mainStory.safety.snapshot=null;mainStory.safety.review=null;updateMainStoryHUD()});
 }
